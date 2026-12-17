@@ -6,11 +6,14 @@
 <style>
 :root{color-scheme:light dark;--bg:#f6f7f2;--fg:#1d2419}
 @media (prefers-color-scheme:dark){:root{--bg:#161b14;--fg:#e8ecdf}}
+[hidden]{display:none!important}
 body{margin:0 auto;max-width:480px;padding:16px;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 h1{font-size:1.3rem}
+#turn{font-weight:600;margin:.4em 0}
 #wrap{position:relative;aspect-ratio:1;container-type:inline-size}
 #board{display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);width:100%;height:100%}
-#board button{border:0;padding:0;min-width:0;min-height:0;background:#e9edd8;font-size:9cqw;line-height:1;cursor:pointer}
+#board button{border:0;padding:0;min-width:0;min-height:0;background:#e9edd8;font-size:9cqw;line-height:1;cursor:pointer;
+  font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",sans-serif}
 #board button.d{background:#6f8f5f}
 #board button.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
 #board button.b{color:#111}
@@ -18,20 +21,24 @@ h1{font-size:1.3rem}
 #board button.left{box-shadow:inset 0 0 0 99px #ffd60059}
 #board button.landed{box-shadow:inset 0 0 0 99px #ffb000bf}
 #board button.to{background-image:radial-gradient(#0006 18%,#0000 20%)}
-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 1.5px #fffc)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
 input[type=number]{width:4em;font:inherit}
+#promo button{font-size:1.6rem;line-height:1;padding:4px 12px;cursor:pointer}
 ol{padding:0;list-style:none}
 li{margin:6px 0}
 li button{width:100%;text-align:left;border:0;border-left:8px solid;cursor:pointer}
 li button,nav button{font:inherit;padding:8px 14px}
 </style>
 <h1>Best moves</h1>
+<p id="turn" aria-live="polite"></p>
 <div id="wrap"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8"></svg></div>
-<nav class="row"><button id="undo">Undo</button><button id="reset">New game</button></nav>
+<div id="promo" class="row" hidden><span>Promote to</span></div>
+<nav class="row"><button id="undo">Undo</button><button id="reset">New game</button><button id="flip">Flip board</button></nav>
 <div class="row">
   <label>Moves <input id="multi" type="number" min="1" max="10" value="3"></label>
   <label>Depth <input id="depth" type="number" min="1" max="30" value="16"></label>
+  <label>Skill <input id="skill" type="number" min="0" max="20" value="20"></label>
   <label><input id="showArrows" type="checkbox" checked> Arrows</label>
 </div>
 <div class="row">
@@ -58,11 +65,12 @@ const send = (cmd) => engine.postMessage(cmd);
 const status = (text) => ($("status").textContent = text);
 let selected = null, lines = [], best = null, depth = 0;
 let timer = null, due = false, searching = false, stale = false;
+let ready = false, newGame = false, flipped = false, promoFrom = null, promoTo = null;
 
-// Read a number box, keeping it inside its min and max
+// Read a number box, keeping it inside its min and max (0 is a valid value)
 const num = (id) => {
-  const el = $(id);
-  const v = Math.round(Number(el.value)) || Number(el.defaultValue);
+  const el = $(id), raw = Number(el.value);
+  const v = el.value === "" || Number.isNaN(raw) ? Number(el.defaultValue) : Math.round(raw);
   return (el.value = Math.min(Number(el.max), Math.max(Number(el.min), v)));
 };
 
@@ -76,22 +84,44 @@ const squares = [...Array(64)].map((_, i) => {
 
 const legal = () => (selected ? game.moves({ square: selected, verbose: true }) : []);
 
+const result = () =>
+  game.isCheckmate() ? `Checkmate. ${game.turn() === "w" ? "Black" : "White"} wins.`
+  : game.isStalemate() ? "Draw by stalemate."
+  : game.isThreefoldRepetition() ? "Draw by threefold repetition."
+  : game.isInsufficientMaterial() ? "Draw by insufficient material."
+  : game.isDraw() ? "Draw by the fifty-move rule." : "";
+
 function drawBoard() {
   const targets = legal().map((m) => m.to);
   const last = game.history({ verbose: true }).at(-1);
-  for (const { sq, el, dark } of squares) {
+  squares.forEach(({ sq, el, dark }, i) => {
     const p = game.get(sq);
+    el.style.order = flipped ? 63 - i : i;
     el.className = [dark ? "d" : "", p ? p.color : "", sq === selected ? "sel" : "",
       targets.includes(sq) ? "to" : "",
       sq === last?.from ? "left" : "", sq === last?.to ? "landed" : ""].join(" ");
     el.textContent = p ? GLYPH[p.type] + "\uFE0E" : "";
     el.ariaLabel = p ? `${sq} ${p.color === "w" ? "white" : "black"} ${NAME[p.type]}` : sq;
-  }
+    el.setAttribute("aria-pressed", sq === selected);
+  });
+  $("promo").hidden = true;
+  $("turn").textContent = result() ||
+    `${game.turn() === "w" ? "White" : "Black"} to move${game.inCheck() ? " (check)" : ""}`;
+}
+
+for (const p of ["q", "r", "b", "n"]) {
+  const b = document.createElement("button");
+  b.textContent = GLYPH[p] + "\uFE0E";
+  b.ariaLabel = "Promote to " + NAME[p];
+  b.onclick = () => play(promoFrom + promoTo + p);
+  $("promo").append(b);
 }
 
 function tap(sq) {
-  if (legal().some((m) => m.to === sq)) {
-    play(selected + sq + "q");
+  const ms = legal().filter((m) => m.to === sq);
+  if (ms.length) {
+    if (ms[0].promotion) { promoFrom = selected; promoTo = sq; $("promo").hidden = false; return; }
+    play(selected + sq);
   } else {
     selected = game.get(sq)?.color === game.turn() ? sq : null;
     drawBoard();
@@ -108,7 +138,10 @@ function play(uci) {
 
 const playBest = () => best && play(best);
 
-const center = (s) => [s.charCodeAt(0) - 96.5, 8.5 - s[1]];
+const center = (s) => {
+  const x = s.charCodeAt(0) - 96.5, y = 8.5 - s[1];
+  return flipped ? [8 - x, 8 - y] : [x, y];
+};
 
 function arrow(uci, color, width) {
   const [x1, y1] = center(uci.slice(0, 2)), [x2, y2] = center(uci.slice(2, 4));
@@ -120,10 +153,10 @@ function arrow(uci, color, width) {
 
 // Buttons are updated in place so a click is not lost while the engine is thinking
 function showLines() {
-  const list = $("lines");
-  while (list.children.length > lines.length) list.lastChild.remove();
+  const list = $("lines"), shown = lines.filter(Boolean); // filter: lines can arrive out of order
+  while (list.children.length > shown.length) list.lastChild.remove();
   let svg = "";
-  lines.forEach(({ uci, score }, i) => {
+  shown.forEach(({ uci, score }, i) => {
     if (!list.children[i]) list.appendChild(document.createElement("li")).append(document.createElement("button"));
     const button = list.children[i].firstChild;
     button.textContent = `${i + 1}. ${new Chess(game.fen()).move(toMove(uci)).san} (${score})`;
@@ -134,13 +167,22 @@ function showLines() {
   $("arrows").innerHTML = $("showArrows").checked ? svg : "";
 }
 
+// The engine gets the whole game, so it can see repetitions
+const position = () => {
+  const mv = game.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ""));
+  return "position startpos" + (mv.length ? " moves " + mv.join(" ") : "");
+};
+
 function analyze() {
-  if (game.isGameOver()) return status("Game over.");
+  if (game.isGameOver()) return status(result());
+  if (newGame) { newGame = false; ready = false; send("ucinewgame"); send("isready"); return; }
+  if (!ready) return;
   searching = true;
   depth = 0;
   status("Thinking…");
   send("setoption name MultiPV value " + num("multi"));
-  send("position fen " + game.fen());
+  send("setoption name Skill Level value " + num("skill"));
+  send(position());
   send("go depth " + num("depth"));
 }
 
@@ -152,7 +194,7 @@ function schedule() {
   timer = setTimeout(() => {
     due = true;
     if (searching) send("stop"); // time is up: take the best move found so far
-    else playBest();
+    else if (best) playBest();   // otherwise "due" plays the move when the search ends
   }, num("delay" + side) * 1000);
 }
 
@@ -168,12 +210,16 @@ function changed() {
 }
 
 engine.onmessage = ({ data }) => {
+  if (data === "uciok") return send("isready");
+  if (data === "readyok") { ready = true; analyze(); return; }
   if (data.startsWith("bestmove")) {
     searching = false;
+    const go = due;
+    due = false;
     if (stale) { stale = false; analyze(); return; }
     best = data.split(" ")[1];
     status(`Done at depth ${depth}. Scores are from White’s side.`);
-    if (due) playBest();
+    if (go) playBest();
     return;
   }
   const m = data.match(/ depth (\d+) .*? multipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*? pv (\S+)/);
@@ -190,7 +236,7 @@ engine.onmessage = ({ data }) => {
 };
 engine.onerror = () => status("The engine didn’t load. Keep both stockfish files next to index.html.");
 
-$("multi").onchange = $("depth").onchange = changed;
+$("multi").onchange = $("depth").onchange = $("skill").onchange = changed;
 $("showArrows").onchange = showLines;
 for (const id of ["autow", "autob", "delayw", "delayb"]) $(id).onchange = schedule;
 $("undo").onclick = () => {
@@ -199,7 +245,14 @@ $("undo").onclick = () => {
   selected = null;
   changed();
 };
-$("reset").onclick = () => { game.reset(); selected = null; changed(); };
+$("reset").onclick = () => {
+  $("autow").checked = $("autob").checked = false; // a new game starts on your move
+  game.reset();
+  selected = null;
+  newGame = true;
+  changed();
+};
+$("flip").onclick = () => { flipped = !flipped; drawBoard(); showLines(); };
 
 send("uci");
 changed();
