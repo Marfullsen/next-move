@@ -15,6 +15,8 @@ h1{font-size:1.3rem}
 #board button.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
 #board button.b{color:#111}
 #board button.sel{box-shadow:inset 0 0 0 4px #f2c200}
+#board button.left{box-shadow:inset 0 0 0 99px #ffd60059}
+#board button.landed{box-shadow:inset 0 0 0 99px #ffb000bf}
 #board button.to{background-image:radial-gradient(#0006 18%,#0000 20%)}
 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
@@ -76,10 +78,12 @@ const legal = () => (selected ? game.moves({ square: selected, verbose: true }) 
 
 function drawBoard() {
   const targets = legal().map((m) => m.to);
+  const last = game.history({ verbose: true }).at(-1);
   for (const { sq, el, dark } of squares) {
     const p = game.get(sq);
     el.className = [dark ? "d" : "", p ? p.color : "", sq === selected ? "sel" : "",
-      targets.includes(sq) ? "to" : ""].join(" ");
+      targets.includes(sq) ? "to" : "",
+      sq === last?.from ? "left" : "", sq === last?.to ? "landed" : ""].join(" ");
     el.textContent = p ? GLYPH[p.type] + "\uFE0E" : "";
     el.ariaLabel = p ? `${sq} ${p.color === "w" ? "white" : "black"} ${NAME[p.type]}` : sq;
   }
