@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Top 3 moves</title>
+<title>Best moves</title>
 <style>
 :root{color-scheme:light dark;--bg:#f6f7f2;--fg:#1d2419}
 @media (prefers-color-scheme:dark){:root{--bg:#161b14;--fg:#e8ecdf}}
@@ -17,20 +17,36 @@ h1{font-size:1.3rem}
 #board button.sel{box-shadow:inset 0 0 0 4px #f2c200}
 #board button.to{background-image:radial-gradient(#0006 18%,#0000 20%)}
 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+input[type=number]{width:4em;font:inherit}
 ol{padding:0;list-style:none}
-li{border-left:8px solid;padding:4px 10px;margin:6px 0}
-nav button{font:inherit;padding:8px 16px;margin:12px 8px 0 0}
+li{margin:6px 0}
+li button{width:100%;text-align:left;border:0;border-left:8px solid;cursor:pointer}
+li button,nav button{font:inherit;padding:8px 14px}
 </style>
-<h1>Top 3 moves</h1>
+<h1>Best moves</h1>
 <div id="wrap"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8"></svg></div>
-<nav><button id="undo">Undo</button><button id="reset">New game</button></nav>
-<p id="status">Loading. If this stays, open the page through a web server (see README).</p>
+<nav class="row"><button id="undo">Undo</button><button id="reset">New game</button></nav>
+<div class="row">
+  <label>Moves <input id="multi" type="number" min="1" max="10" value="3"></label>
+  <label>Depth <input id="depth" type="number" min="1" max="30" value="16"></label>
+  <label><input id="showArrows" type="checkbox" checked> Arrows</label>
+</div>
+<div class="row">
+  <label><input id="autow" type="checkbox"> Auto-play White</label>
+  <label>every <input id="delayw" type="number" min="1" max="60" value="3"> s</label>
+</div>
+<div class="row">
+  <label><input id="autob" type="checkbox"> Auto-play Black</label>
+  <label>every <input id="delayb" type="number" min="1" max="60" value="3"> s</label>
+</div>
+<p id="status">Loading. If this stays, open the page through a web server with the engine files beside it.</p>
 <ol id="lines"></ol>
 <script type="module">
 import { Chess } from "./chess.js";
 
-const DEPTH = 16;
-const COLORS = ["#1d6fd8", "#e07b00", "#8a3ffc"];
+const COLORS = ["#1d6fd8", "#e07b00", "#8a3ffc", "#d6246e", "#008b8b",
+  "#b8860b", "#c62828", "#455a64", "#6d4c41", "#2e7d32"];
 const GLYPH = { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" };
 const NAME = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 const $ = (id) => document.getElementById(id);
@@ -38,7 +54,15 @@ const game = new Chess();
 const engine = new Worker("stockfish-19-lite-single.js");
 const send = (cmd) => engine.postMessage(cmd);
 const status = (text) => ($("status").textContent = text);
-let selected = null, lines = [], searching = false, queued = false;
+let selected = null, lines = [], best = null, depth = 0;
+let timer = null, due = false, searching = false, stale = false;
+
+// Read a number box, keeping it inside its min and max
+const num = (id) => {
+  const el = $(id);
+  const v = Math.round(Number(el.value)) || Number(el.defaultValue);
+  return (el.value = Math.min(Number(el.max), Math.max(Number(el.min), v)));
+};
 
 const squares = [...Array(64)].map((_, i) => {
   const sq = "abcdefgh"[i % 8] + (8 - Math.floor(i / 8));
@@ -63,14 +87,22 @@ function drawBoard() {
 
 function tap(sq) {
   if (legal().some((m) => m.to === sq)) {
-    game.move({ from: selected, to: sq, promotion: "q" });
-    selected = null;
-    changed();
+    play(selected + sq + "q");
   } else {
     selected = game.get(sq)?.color === game.turn() ? sq : null;
     drawBoard();
   }
 }
+
+const toMove = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+
+function play(uci) {
+  game.move(toMove(uci));
+  selected = null;
+  changed();
+}
+
+const playBest = () => best && play(best);
 
 const center = (s) => [s.charCodeAt(0) - 96.5, 8.5 - s[1]];
 
@@ -82,60 +114,90 @@ function arrow(uci, color, width) {
     <path d="M${x2} ${y2}L${x - uy * 0.25} ${y + ux * 0.25}L${x + uy * 0.25} ${y - ux * 0.25}Z"/></g>`;
 }
 
+// Buttons are updated in place so a click is not lost while the engine is thinking
 function showLines() {
-  let arrows = "";
-  $("lines").replaceChildren(...lines.map(({ uci, score }, i) => {
-    const move = new Chess(game.fen()).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-    const li = document.createElement("li");
-    li.style.borderColor = COLORS[i];
-    li.textContent = `${i + 1}. ${move.san} (${score})`;
-    arrows = arrow(uci, COLORS[i], [0.2, 0.14, 0.09][i]) + arrows; // best move drawn on top
-    return li;
-  }));
-  $("arrows").innerHTML = arrows;
+  const list = $("lines");
+  while (list.children.length > lines.length) list.lastChild.remove();
+  let svg = "";
+  lines.forEach(({ uci, score }, i) => {
+    if (!list.children[i]) list.appendChild(document.createElement("li")).append(document.createElement("button"));
+    const button = list.children[i].firstChild;
+    button.textContent = `${i + 1}. ${new Chess(game.fen()).move(toMove(uci)).san} (${score})`;
+    button.style.borderColor = COLORS[i];
+    button.onclick = () => play(uci);
+    svg = arrow(uci, COLORS[i], Math.max(0.05, 0.2 - i * 0.025)) + svg; // best drawn on top
+  });
+  $("arrows").innerHTML = $("showArrows").checked ? svg : "";
 }
 
 function analyze() {
   if (game.isGameOver()) return status("Game over.");
   searching = true;
+  depth = 0;
   status("Thinking…");
+  send("setoption name MultiPV value " + num("multi"));
   send("position fen " + game.fen());
-  send("go depth " + DEPTH);
+  send("go depth " + num("depth"));
 }
 
-// Stop the old search and wait for its "bestmove" before starting the next one
+function schedule() {
+  clearTimeout(timer);
+  due = false;
+  const side = game.turn();
+  if (!$("auto" + side).checked || game.isGameOver()) return;
+  timer = setTimeout(() => {
+    due = true;
+    if (searching) send("stop"); // time is up: take the best move found so far
+    else playBest();
+  }, num("delay" + side) * 1000);
+}
+
+// A running search must send "bestmove" before the next one starts
 function changed() {
+  best = null;
   lines = [];
   drawBoard();
   showLines();
-  if (searching) { queued = true; send("stop"); }
+  schedule();
+  if (searching) { stale = true; send("stop"); }
   else analyze();
 }
 
 engine.onmessage = ({ data }) => {
   if (data.startsWith("bestmove")) {
     searching = false;
-    if (queued) { queued = false; analyze(); }
-    else status("Done. Scores are from White’s side.");
+    if (stale) { stale = false; analyze(); return; }
+    best = data.split(" ")[1];
+    status(`Done at depth ${depth}. Scores are from White’s side.`);
+    if (due) playBest();
     return;
   }
-  const m = data.match(/ multipv (\d) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*? pv (\S+)/);
-  if (!m || queued) return;
-  const [, rank, type, value, uci] = m;
+  const m = data.match(/ depth (\d+) .*? multipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*? pv (\S+)/);
+  if (!m || stale) return;
+  const [, d, rank, type, value, uci] = m;
   const v = Number(value) * (game.turn() === "w" ? 1 : -1);
   const score = type === "mate"
     ? `${v > 0 ? "White" : "Black"} mates in ${Math.abs(v)}`
     : (v > 0 ? "+" : "") + (v / 100).toFixed(2);
+  depth = d;
+  status(`Thinking, depth ${depth}…`);
   lines[rank - 1] = { uci, score };
   showLines();
 };
 engine.onerror = () => status("The engine didn’t load. Keep both stockfish files next to index.html.");
 
-$("undo").onclick = () => { game.undo(); selected = null; changed(); };
+$("multi").onchange = $("depth").onchange = changed;
+$("showArrows").onchange = showLines;
+for (const id of ["autow", "autob", "delayw", "delayb"]) $(id).onchange = schedule;
+$("undo").onclick = () => {
+  $("autow").checked = $("autob").checked = false; // or the move would be replayed
+  game.undo();
+  selected = null;
+  changed();
+};
 $("reset").onclick = () => { game.reset(); selected = null; changed(); };
 
 send("uci");
-send("setoption name MultiPV value 3");
 changed();
 </script>
 </html>
