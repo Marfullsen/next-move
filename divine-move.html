@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rustic Chess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1a1a1a;--paper:#fdfbf7;--glyphs:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",sans-serif;
+  --marker:"Permanent Marker","Segoe Print","Comic Sans MS",cursive;--hand:"Patrick Hand","Segoe Print","Comic Sans MS",cursive;
+  --sketchy:255px 15px 225px 15px/15px 225px 15px 255px;color-scheme:light}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e8e4dc;font:1.05rem/1.25 var(--hand);color:var(--ink)}
+.phone{position:relative;overflow:hidden;width:min(100%,400px);margin:16px;padding:15px;background:var(--paper);
+  border:8px solid var(--ink);border-radius:40px;
+  box-shadow:inset 4px 4px 0 rgba(0,0,0,.1),inset -2px -2px 0 rgba(0,0,0,.05),10px 10px 20px rgba(0,0,0,.2)}
+.phone::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:50;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E")}
+@media(max-width:520px){body{display:block}.phone{width:auto;margin:0;min-height:100vh;border:0;border-radius:0;box-shadow:none}}
+
+/* header: whose side is it */
+.header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--ink);padding-bottom:10px}
+.player{display:flex;flex-direction:column;align-items:center;width:35%;transition:opacity .2s}
+.header.live .player:not(.on){opacity:.45}
+.avatar{width:42px;height:42px;border:3px solid var(--ink);border-radius:50%;display:grid;place-items:center;background:#fff;font:1.6rem/1 var(--glyphs)}
+.player.on .avatar{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
+.name{font-size:1.2rem;font-weight:bold;margin-top:4px}
+.tag{font-size:.9rem;opacity:.8}
+.vs{font:2rem var(--marker);transform:rotate(-5deg)}
+
+/* banner: turn and result */
+#turn{margin:0;min-height:3.4rem;display:grid;place-items:center;text-align:center;text-wrap:balance;
+  font:1.3rem/1.2 var(--marker);text-decoration:underline wavy;text-underline-offset:5px}
+
+/* board */
+#wrap{position:relative;aspect-ratio:1;container-type:inline-size;margin:4px 4px 8px;border:4px solid var(--ink);
+  outline:2px dashed rgba(0,0,0,.3);outline-offset:4px}
+#board{display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);width:100%;height:100%}
+#board button{position:relative;border:0;padding:0;min-width:0;min-height:0;background-color:transparent;
+  background-image:var(--dot,none),var(--hatch,none);font:9cqw/1 var(--glyphs);cursor:pointer;color:var(--ink)}
+#board button.d{background-color:rgba(0,0,0,.07);
+  --hatch:repeating-linear-gradient(135deg,rgba(26,26,26,.3) 0 1.5px,transparent 1.5px 6px)}
+#board button.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+#board button.b{color:#111}
+#board button.sel{box-shadow:inset 0 0 0 4px var(--ink)}
+#board button.left{box-shadow:inset 0 0 0 99px rgba(255,214,0,.35)}
+#board button.landed{box-shadow:inset 0 0 0 99px rgba(255,200,0,.6)}
+#board button.to{--dot:radial-gradient(rgba(26,26,26,.65) 18%,transparent 20%)}
+#board button::before,#board button::after{position:absolute;font:bold .75rem/1 var(--hand);color:var(--ink);text-shadow:none;opacity:.7;pointer-events:none}
+#board button::before{content:attr(data-r);top:3px;left:3px}
+#board button::after{content:attr(data-f);bottom:2px;right:3px}
+#board button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+
+/* buttons and inputs */
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:10px}
+.row.mid{justify-content:center}
+.btn,#promo button{font:inherit;color:inherit;background:transparent;border:2px solid var(--ink);border-radius:var(--sketchy);padding:4px 14px;cursor:pointer}
+.btn:active,#promo button:active{transform:translateY(1px)}
+#promo button{font:1.7rem/1 var(--glyphs);padding:2px 12px}
+input[type=number]{width:3.6em;font:inherit;color:inherit;background:transparent;border:2px solid var(--ink);border-radius:6px}
+details{margin-top:14px;border-top:3px solid var(--ink);padding-top:8px}
+summary{font:1.1rem var(--marker);cursor:pointer}
+
+/* rune tray: the six best moves */
+.footer{margin-top:14px;border-top:3px solid var(--ink);padding-top:12px}
+.lab{text-align:center;margin-bottom:12px}
+.rune-label{display:inline-block;font:1.3rem var(--marker);border:2px solid var(--ink);padding:2px 15px;transform:rotate(1deg);background:var(--paper)}
+#runes{display:flex;justify-content:space-between;gap:2px}
+.rune{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.ico{width:42px;height:42px;border:3px solid var(--ink);border-radius:50%;display:grid;place-items:center;background:#fff;font:1.6rem/1 var(--glyphs);transition:transform .15s}
+.ico.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.ico.b{color:#111}
+.rune.best .ico{border-width:4px;box-shadow:0 0 0 2px var(--ink)}
+.rune:not(.empty):hover .ico{transform:rotate(-6deg) scale(1.07)}
+.rune:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.rune.empty{cursor:default}
+.rune.empty .ico{border-style:dashed;opacity:.35}
+.san{margin-top:5px;font-size:.95rem;font-weight:bold;letter-spacing:-.3px;white-space:nowrap}
+.sc{font-size:.8rem;opacity:.8;white-space:nowrap}
+#status{text-align:center;font-size:.9rem;margin:12px 0 0;min-height:1.2em}
+</style>
+</head>
+<body>
+<main class="phone">
+  <div class="header live" id="hdr">
+    <div class="player" id="pw"><div class="avatar">&#9812;&#xFE0E;</div><div class="name">White</div><div class="tag" id="tagw"></div></div>
+    <div class="vs">VS</div>
+    <div class="player" id="pb"><div class="avatar">&#9818;&#xFE0E;</div><div class="name">Black</div><div class="tag" id="tagb"></div></div>
+  </div>
+
+  <h1 id="turn" aria-live="polite"></h1>
+
+  <div id="wrap"><div id="board"></div></div>
+  <div id="promo" class="row mid" hidden><span>Promote to</span></div>
+  <nav class="row mid"><button class="btn" id="undo">Undo</button><button class="btn" id="reset">New game</button><button class="btn" id="flip">Flip board</button></nav>
+
+  <div class="footer">
+    <div class="lab"><span class="rune-label">Divine Runes</span></div>
+    <div id="runes" role="group" aria-label="Six best moves"></div>
+    <p id="status">Loading. If this stays, open the page through a web server with the engine files beside it.</p>
+  </div>
+
+  <details>
+    <summary>Settings</summary>
+    <div class="row">
+      <label>Depth <input id="depth" type="number" min="1" max="30" value="16"></label>
+      <label>Skill <input id="skill" type="number" min="0" max="20" value="20"></label>
+    </div>
+    <div class="row">
+      <label><input id="autow" type="checkbox"> Auto-play White</label>
+      <label>every <input id="delayw" type="number" min="1" max="60" value="3"> s</label>
+    </div>
+    <div class="row">
+      <label><input id="autob" type="checkbox"> Auto-play Black</label>
+      <label>every <input id="delayb" type="number" min="1" max="60" value="3"> s</label>
+    </div>
+  </details>
+</main>
+
+<script type="module">
+import { Chess } from "./chess.js";
+
+const GLYPH = { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" };
+const NAME = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+const $ = (id) => document.getElementById(id);
+const game = new Chess();
+const engine = new Worker("stockfish-19-lite-single.js");
+const send = (cmd) => engine.postMessage(cmd);
+const status = (text) => ($("status").textContent = text);
+let selected = null, lines = [], best = null, depth = 0;
+let timer = null, due = false, searching = false, stale = false;
+let ready = false, newGame = false, flipped = false, promoFrom = null, promoTo = null;
+
+// Read a number box, keeping it inside its min and max (0 is a valid value)
+const num = (id) => {
+  const el = $(id), raw = Number(el.value);
+  const v = el.value === "" || Number.isNaN(raw) ? Number(el.defaultValue) : Math.round(raw);
+  return (el.value = Math.min(Number(el.max), Math.max(Number(el.min), v)));
+};
+
+const squares = [...Array(64)].map((_, i) => {
+  const sq = "abcdefgh"[i % 8] + (8 - Math.floor(i / 8));
+  const el = document.createElement("button");
+  el.onclick = () => tap(sq);
+  $("board").append(el);
+  return { sq, el, dark: (Math.floor(i / 8) + (i % 8)) % 2 === 1 };
+});
+
+// Six rune slots, created once and updated in place so a click is not lost while the engine is thinking
+const runes = [...Array(6)].map((_, i) => {
+  const el = document.createElement("button");
+  el.className = "rune empty" + (i ? "" : " best");
+  el.innerHTML = '<span class="ico"></span><span class="san"></span><span class="sc"></span>';
+  el.onclick = () => lines[i] && play(lines[i].uci);
+  $("runes").append(el);
+  return el;
+});
+
+const legal = () => (selected ? game.moves({ square: selected, verbose: true }) : []);
+
+const result = () =>
+  game.isCheckmate() ? `Checkmate. ${game.turn() === "w" ? "Black" : "White"} wins.`
+  : game.isStalemate() ? "Draw by stalemate."
+  : game.isThreefoldRepetition() ? "Draw by threefold repetition."
+  : game.isInsufficientMaterial() ? "Draw by insufficient material."
+  : game.isDraw() ? "Draw by the fifty-move rule." : "";
+
+function tags() {
+  for (const s of ["w", "b"]) {
+    $("tag" + s).textContent = $("auto" + s).checked ? `Auto, ${num("delay" + s)}s` : "Manual";
+    $("p" + s).classList.toggle("on", !game.isGameOver() && game.turn() === s);
+  }
+  $("hdr").classList.toggle("live", !game.isGameOver());
+}
+
+function drawBoard() {
+  const targets = legal().map((m) => m.to);
+  const last = game.history({ verbose: true }).at(-1);
+  squares.forEach(({ sq, el, dark }, i) => {
+    const p = game.get(sq), di = flipped ? 63 - i : i;
+    el.style.order = di;
+    el.dataset.r = di % 8 === 0 ? sq[1] : "";
+    el.dataset.f = di > 55 ? sq[0] : "";
+    el.className = [dark ? "d" : "", p ? p.color : "", sq === selected ? "sel" : "",
+      targets.includes(sq) ? "to" : "",
+      sq === last?.from ? "left" : "", sq === last?.to ? "landed" : ""].join(" ");
+    el.textContent = p ? GLYPH[p.type] + "\uFE0E" : "";
+    el.ariaLabel = p ? `${sq} ${p.color === "w" ? "white" : "black"} ${NAME[p.type]}` : sq;
+    el.setAttribute("aria-pressed", sq === selected);
+  });
+  $("promo").hidden = true;
+  $("turn").textContent = result() ||
+    `${game.turn() === "w" ? "White" : "Black"} to move${game.inCheck() ? " (check)" : ""}`;
+  tags();
+}
+
+for (const p of ["q", "r", "b", "n"]) {
+  const b = document.createElement("button");
+  b.textContent = GLYPH[p] + "\uFE0E";
+  b.ariaLabel = "Promote to " + NAME[p];
+  b.onclick = () => play(promoFrom + promoTo + p);
+  $("promo").append(b);
+}
+
+function tap(sq) {
+  const ms = legal().filter((m) => m.to === sq);
+  if (ms.length) {
+    if (ms[0].promotion) { promoFrom = selected; promoTo = sq; $("promo").hidden = false; return; }
+    play(selected + sq);
+  } else {
+    selected = game.get(sq)?.color === game.turn() ? sq : null;
+    drawBoard();
+  }
+}
+
+const toMove = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+
+function play(uci) {
+  game.move(toMove(uci));
+  selected = null;
+  changed();
+}
+
+const playBest = () => best && play(best);
+
+function showRunes() {
+  runes.forEach((el, i) => {
+    const l = lines[i], [ico, san, sc] = el.children;
+    el.classList.toggle("empty", !l);
+    el.setAttribute("aria-disabled", !l);
+    if (!l) { ico.textContent = san.textContent = sc.textContent = ""; ico.className = "ico"; el.ariaLabel = "Empty rune"; return; }
+    const mv = new Chess(game.fen()).move(toMove(l.uci));
+    ico.textContent = GLYPH[mv.piece] + "\uFE0E";
+    ico.className = "ico " + mv.color;
+    san.textContent = mv.san;
+    sc.textContent = l.score;
+    el.ariaLabel = `Move ${i + 1}: ${mv.san}, ${l.say}`;
+  });
+}
+
+// The engine gets the whole game, so it can see repetitions
+const position = () => {
+  const mv = game.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ""));
+  return "position startpos" + (mv.length ? " moves " + mv.join(" ") : "");
+};
+
+function analyze() {
+  if (game.isGameOver()) return status(result());
+  if (newGame) { newGame = false; ready = false; send("ucinewgame"); send("isready"); return; }
+  if (!ready) return;
+  searching = true;
+  depth = 0;
+  status("Thinking…");
+  send("setoption name MultiPV value 6");
+  send("setoption name Skill Level value " + num("skill"));
+  send(position());
+  send("go depth " + num("depth"));
+}
+
+function schedule() {
+  clearTimeout(timer);
+  due = false;
+  const side = game.turn();
+  if (!$("auto" + side).checked || game.isGameOver()) return;
+  timer = setTimeout(() => {
+    due = true;
+    if (searching) send("stop"); // time is up: take the best move found so far
+    else if (best) playBest();   // otherwise "due" plays the move when the search ends
+  }, num("delay" + side) * 1000);
+}
+
+// A running search must send "bestmove" before the next one starts
+function changed() {
+  best = null;
+  lines = [];
+  drawBoard();
+  showRunes();
+  schedule();
+  if (searching) { stale = true; send("stop"); }
+  else analyze();
+}
+
+engine.onmessage = ({ data }) => {
+  if (data === "uciok") return send("isready");
+  if (data === "readyok") { ready = true; analyze(); return; }
+  if (data.startsWith("bestmove")) {
+    searching = false;
+    const go = due;
+    due = false;
+    if (stale) { stale = false; analyze(); return; }
+    best = data.split(" ")[1];
+    status(`Done at depth ${depth}. Scores are from White’s side.`);
+    if (go) playBest();
+    return;
+  }
+  const m = data.match(/ depth (\d+) .*? multipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*? pv (\S+)/);
+  if (!m || stale) return;
+  const [, d, rank, type, value, uci] = m;
+  const v = Number(value) * (game.turn() === "w" ? 1 : -1), n = Math.abs(v);
+  const mate = type === "mate";
+  const score = mate ? `${v > 0 ? "+" : "-"}M${n}` : (v > 0 ? "+" : "") + (v / 100).toFixed(2);
+  const say = mate ? `${v > 0 ? "White" : "Black"} mates in ${n}` : `score ${score}`;
+  depth = d;
+  status(`Thinking, depth ${depth}…`);
+  lines[rank - 1] = { uci, score, say };
+  showRunes();
+};
+engine.onerror = () => status("The engine didn’t load. Keep both stockfish files next to index.html.");
+
+$("depth").onchange = $("skill").onchange = changed;
+for (const id of ["autow", "autob", "delayw", "delayb"]) $(id).onchange = () => { schedule(); tags(); };
+$("undo").onclick = () => {
+  $("autow").checked = $("autob").checked = false; // or the move would be replayed
+  game.undo();
+  selected = null;
+  changed();
+};
+$("reset").onclick = () => {
+  $("autow").checked = $("autob").checked = false; // a new game starts on your move
+  game.reset();
+  selected = null;
+  newGame = true;
+  changed();
+};
+$("flip").onclick = () => { flipped = !flipped; drawBoard(); };
+
+send("uci");
+changed();
+</script>
+</body>
+</html>
