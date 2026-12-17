@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top 3 moves</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f2;--fg:#1d2419}
+@media (prefers-color-scheme:dark){:root{--bg:#161b14;--fg:#e8ecdf}}
+body{margin:0 auto;max-width:480px;padding:16px;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+h1{font-size:1.3rem}
+#wrap{position:relative;aspect-ratio:1;container-type:inline-size}
+#board{display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);width:100%;height:100%}
+#board button{border:0;padding:0;min-width:0;min-height:0;background:#e9edd8;font-size:9cqw;line-height:1;cursor:pointer}
+#board button.d{background:#6f8f5f}
+#board button.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+#board button.b{color:#111}
+#board button.sel{box-shadow:inset 0 0 0 4px #f2c200}
+#board button.to{background-image:radial-gradient(#0006 18%,#0000 20%)}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+ol{padding:0;list-style:none}
+li{border-left:8px solid;padding:4px 10px;margin:6px 0}
+nav button{font:inherit;padding:8px 16px;margin:12px 8px 0 0}
+</style>
+<h1>Top 3 moves</h1>
+<div id="wrap"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8"></svg></div>
+<nav><button id="undo">Undo</button><button id="reset">New game</button></nav>
+<p id="status">Loading. If this stays, open the page through a web server (see README).</p>
+<ol id="lines"></ol>
+<script type="module">
+import { Chess } from "./chess.js";
+
+const DEPTH = 16;
+const COLORS = ["#1d6fd8", "#e07b00", "#8a3ffc"];
+const GLYPH = { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" };
+const NAME = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+const $ = (id) => document.getElementById(id);
+const game = new Chess();
+const engine = new Worker("stockfish-19-lite-single.js");
+const send = (cmd) => engine.postMessage(cmd);
+const status = (text) => ($("status").textContent = text);
+let selected = null, lines = [], searching = false, queued = false;
+
+const squares = [...Array(64)].map((_, i) => {
+  const sq = "abcdefgh"[i % 8] + (8 - Math.floor(i / 8));
+  const el = document.createElement("button");
+  el.onclick = () => tap(sq);
+  $("board").append(el);
+  return { sq, el, dark: (Math.floor(i / 8) + (i % 8)) % 2 === 1 };
+});
+
+const legal = () => (selected ? game.moves({ square: selected, verbose: true }) : []);
+
+function drawBoard() {
+  const targets = legal().map((m) => m.to);
+  for (const { sq, el, dark } of squares) {
+    const p = game.get(sq);
+    el.className = [dark ? "d" : "", p ? p.color : "", sq === selected ? "sel" : "",
+      targets.includes(sq) ? "to" : ""].join(" ");
+    el.textContent = p ? GLYPH[p.type] + "\uFE0E" : "";
+    el.ariaLabel = p ? `${sq} ${p.color === "w" ? "white" : "black"} ${NAME[p.type]}` : sq;
+  }
+}
+
+function tap(sq) {
+  if (legal().some((m) => m.to === sq)) {
+    game.move({ from: selected, to: sq, promotion: "q" });
+    selected = null;
+    changed();
+  } else {
+    selected = game.get(sq)?.color === game.turn() ? sq : null;
+    drawBoard();
+  }
+}
+
+const center = (s) => [s.charCodeAt(0) - 96.5, 8.5 - s[1]];
+
+function arrow(uci, color, width) {
+  const [x1, y1] = center(uci.slice(0, 2)), [x2, y2] = center(uci.slice(2, 4));
+  const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+  const x = x2 - ux * 0.4, y = y2 - uy * 0.4;
+  return `<g opacity=".8" fill="${color}"><line x1="${x1}" y1="${y1}" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${width}"/>
+    <path d="M${x2} ${y2}L${x - uy * 0.25} ${y + ux * 0.25}L${x + uy * 0.25} ${y - ux * 0.25}Z"/></g>`;
+}
+
+function showLines() {
+  let arrows = "";
+  $("lines").replaceChildren(...lines.map(({ uci, score }, i) => {
+    const move = new Chess(game.fen()).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    const li = document.createElement("li");
+    li.style.borderColor = COLORS[i];
+    li.textContent = `${i + 1}. ${move.san} (${score})`;
+    arrows = arrow(uci, COLORS[i], [0.2, 0.14, 0.09][i]) + arrows; // best move drawn on top
+    return li;
+  }));
+  $("arrows").innerHTML = arrows;
+}
+
+function analyze() {
+  if (game.isGameOver()) return status("Game over.");
+  searching = true;
+  status("Thinking…");
+  send("position fen " + game.fen());
+  send("go depth " + DEPTH);
+}
+
+// Stop the old search and wait for its "bestmove" before starting the next one
+function changed() {
+  lines = [];
+  drawBoard();
+  showLines();
+  if (searching) { queued = true; send("stop"); }
+  else analyze();
+}
+
+engine.onmessage = ({ data }) => {
+  if (data.startsWith("bestmove")) {
+    searching = false;
+    if (queued) { queued = false; analyze(); }
+    else status("Done. Scores are from White’s side.");
+    return;
+  }
+  const m = data.match(/ multipv (\d) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*? pv (\S+)/);
+  if (!m || queued) return;
+  const [, rank, type, value, uci] = m;
+  const v = Number(value) * (game.turn() === "w" ? 1 : -1);
+  const score = type === "mate"
+    ? `${v > 0 ? "White" : "Black"} mates in ${Math.abs(v)}`
+    : (v > 0 ? "+" : "") + (v / 100).toFixed(2);
+  lines[rank - 1] = { uci, score };
+  showLines();
+};
+engine.onerror = () => status("The engine didn’t load. Keep both stockfish files next to index.html.");
+
+$("undo").onclick = () => { game.undo(); selected = null; changed(); };
+$("reset").onclick = () => { game.reset(); selected = null; changed(); };
+
+send("uci");
+send("setoption name MultiPV value 3");
+changed();
+</script>
+</html>
