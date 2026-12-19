@@ -71,7 +71,10 @@ summary{font:1.1rem var(--marker);cursor:pointer}
 /* rune tray: the six best moves */
 .footer{margin-top:14px;border-top:3px solid var(--ink);padding-top:12px}
 .lab{text-align:center;margin-bottom:12px}
-.rune-label{display:inline-block;font:1.3rem var(--marker);border:2px solid var(--ink);padding:2px 15px;transform:rotate(1deg);background:var(--paper)}
+.rune-label{position:relative;overflow:hidden;display:inline-block;font:1.3rem var(--marker);border:2px solid var(--ink);padding:2px 15px;transform:rotate(1deg);background:var(--paper)}
+.rune-label::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(26,26,26,.2);transform:scaleX(0);transform-origin:left}
+.rune-label.waiting::before{animation:fill var(--wait) linear forwards}
+@keyframes fill{to{transform:scaleX(1)}}
 #runes{display:flex;justify-content:space-between;gap:2px}
 .rune{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .ico{width:42px;height:42px;border:3px solid var(--ink);border-radius:50%;display:grid;place-items:center;background:#fff;font:1.6rem/1 var(--glyphs);transition:transform .15s;position:relative}
@@ -171,6 +174,7 @@ const svgRune = (slotIndex) => `<svg viewBox="0 0 24 24" fill="none" stroke="cur
   stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="${SLOT_RUNES[slotIndex]}"/></svg>`;
 const $ = (id) => document.getElementById(id);
+const label = document.querySelector(".rune-label");
 const game = new Chess();
 const engine = new Worker("stockfish-19-lite-single.js");
 const send = (cmd) => engine.postMessage(cmd);
@@ -342,12 +346,16 @@ function analyze() {
 function schedule() {
   clearTimeout(timer);
   due = false;
+  label.classList.remove("waiting");
   const side = game.turn();
   if (!$("auto" + side).checked || game.isGameOver()) return;
+  label.style.setProperty("--wait", num("delay" + side) + "s");
+  void label.offsetWidth; // forces a reflow so the animation restarts every move
+  label.classList.add("waiting");
   timer = setTimeout(() => {
     due = true;
-    if (searching) send("stop"); // time is up: take the best move found so far
-    else if (best) playBest();   // otherwise "due" plays the move when the search ends
+    if (searching) send("stop");
+    else if (best) playBest();
   }, num("delay" + side) * 1000);
 }
 
