@@ -136,11 +136,11 @@ summary{font:1.1rem var(--marker);cursor:pointer}
     </div>
     <div class="row">
       <label><input id="autow" type="checkbox"> Auto-play White</label>
-      <label>every <input id="delayw" type="number" min="1" max="60" value="3"> s</label>
+      <label>every <input id="delayw" type="number" min="1" max="60" value="1"> s</label>
     </div>
     <div class="row">
-      <label><input id="autob" type="checkbox"> Auto-play Black</label>
-      <label>every <input id="delayb" type="number" min="1" max="60" value="3"> s</label>
+      <label><input id="autob" type="checkbox" checked> Auto-play Black</label>
+      <label>every <input id="delayb" type="number" min="1" max="60" value="1"> s</label>
     </div>
   </details>
 </main>
@@ -178,7 +178,7 @@ const status = (text) => ($("status").textContent = text);
 let selected = null, lines = [], best = null, depth = 0;
 let timer = null, due = false, searching = false, stale = false;
 let ready = false, newGame = false, flipped = false, promoFrom = null, promoTo = null;
-let arrowsOn = false, hard = false, runic = false, hatchOn = true, runeLog = []; // runeLog[ply] = rune slot used for that move
+let arrowsOn = false, hard = true, runic = true, hatchOn = true, runeLog = []; // runeLog[ply] = rune slot used for that move
 
 // Read a number box, keeping it inside its min and max (0 is a valid value)
 const num = (id) => {
