@@ -98,6 +98,10 @@ If the delay ends before the engine reaches the chosen depth, auto-play uses the
 - Each search starts from the board position (FEN), so the engine does not know the earlier move history. Repetition draws are detected by chess.js, not the engine.
 - If the status line keeps saying "Loading", the page is not being served over HTTP or the Stockfish files are missing next to `index.html`.
 
+## Credits
+
+- Website screenshots and mockups were created with [Website Mockup Generator](https://websitemockupgenerator.com/).
+
 ## Licenses
 
 - Stockfish is licensed under GPLv3. If you distribute this project, you must follow the GPLv3 terms, which include making the source available.
