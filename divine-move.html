@@ -39,10 +39,9 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e8e4d
 #wrap{position:relative;aspect-ratio:1;container-type:inline-size;margin:4px 4px 8px;border:4px solid var(--ink);
   outline:2px dashed rgba(0,0,0,.3);outline-offset:4px}
 #board{display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);width:100%;height:100%}
-#board button{position:relative;border:0;padding:0;min-width:0;min-height:0;background-color:transparent;
-  background-image:var(--dot,none),var(--hatch,none);font:9cqw/1 var(--glyphs);cursor:pointer;color:var(--ink)}
-#board button.d{background-color:rgba(0,0,0,.07);
-  --hatch:repeating-linear-gradient(135deg,rgba(26,26,26,.3) 0 1.5px,transparent 1.5px 6px)}
+#board button{position:relative;border:0;padding:0;min-width:0;min-height:0;background-color:var(--light);
+  background-image:var(--dot,none),var(--tile-hatch,none);font:9cqw/1 var(--glyphs);cursor:pointer;color:var(--ink)}
+#board button.d{background-color:var(--dark);--tile-hatch:var(--hatch)}
 #board button.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
 #board button.b{color:#111}
 #board button.sel{box-shadow:inset 0 0 0 4px var(--ink)}
@@ -53,6 +52,7 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e8e4d
 #board button::before{content:attr(data-r);top:3px;left:3px}
 #board button::after{content:attr(data-f);bottom:2px;right:3px}
 #board button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 1.5px #fffc)}
 
 /* buttons and inputs */
 .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:10px}
@@ -60,7 +60,11 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e8e4d
 .btn,#promo button{font:inherit;color:inherit;background:transparent;border:2px solid var(--ink);border-radius:var(--sketchy);padding:4px 14px;cursor:pointer}
 .btn:active,#promo button:active{transform:translateY(1px)}
 #promo button{font:1.7rem/1 var(--glyphs);padding:2px 12px}
-input[type=number]{width:3.6em;font:inherit;color:inherit;background:transparent;border:2px solid var(--ink);border-radius:6px}
+input[type=number]{font:inherit;color:inherit;background:transparent;border:2px solid var(--ink);border-radius:6px}
+input[type=number]{width:3.6em}
+input[type=color]{width:2.4em;height:1.7em;padding:0;border:2px solid var(--ink);border-radius:6px;background:transparent;cursor:pointer;vertical-align:middle}
+.tog[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+input[type=range]{width:8em;vertical-align:middle;accent-color:var(--ink)}
 details{margin-top:14px;border-top:3px solid var(--ink);padding-top:8px}
 summary{font:1.1rem var(--marker);cursor:pointer}
 
@@ -70,14 +74,21 @@ summary{font:1.1rem var(--marker);cursor:pointer}
 .rune-label{display:inline-block;font:1.3rem var(--marker);border:2px solid var(--ink);padding:2px 15px;transform:rotate(1deg);background:var(--paper)}
 #runes{display:flex;justify-content:space-between;gap:2px}
 .rune{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
-.ico{width:42px;height:42px;border:3px solid var(--ink);border-radius:50%;display:grid;place-items:center;background:#fff;font:1.6rem/1 var(--glyphs);transition:transform .15s}
+.ico{width:42px;height:42px;border:3px solid var(--ink);border-radius:50%;display:grid;place-items:center;background:#fff;font:1.6rem/1 var(--glyphs);transition:transform .15s;position:relative}
 .ico.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.ico svg{width:26px;height:26px}
 .ico.b{color:#111}
 .rune.best .ico{border-width:4px;box-shadow:0 0 0 2px var(--ink)}
-.rune:not(.empty):hover .ico{transform:rotate(-6deg) scale(1.07)}
+.rune:not(.empty):not(.used):hover .ico{transform:rotate(-6deg) scale(1.07)}
 .rune:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .rune.empty{cursor:default}
 .rune.empty .ico{border-style:dashed;opacity:.35}
+.rune.used{cursor:default}
+.rune.used .ico{position:relative;opacity:.5}
+.rune.used .ico::before,.rune.used .ico::after{content:"";position:absolute;top:50%;left:50%;width:150%;height:5px;background:var(--ink)}
+.rune.used .ico::after{transform:translate(-50%,-50%) rotate(45deg)}
+.rune.used .ico::before{transform:translate(-50%,-50%) rotate(-45deg)}
+#runes.arrows .san{border-bottom:4px solid var(--c)}
 .san{margin-top:5px;font-size:.95rem;font-weight:bold;letter-spacing:-.3px;white-space:nowrap}
 .sc{font-size:.8rem;opacity:.8;white-space:nowrap}
 #status{text-align:center;font-size:.9rem;margin:12px 0 0;min-height:1.2em}
@@ -93,7 +104,7 @@ summary{font:1.1rem var(--marker);cursor:pointer}
 
   <h1 id="turn" aria-live="polite"></h1>
 
-  <div id="wrap"><div id="board"></div></div>
+  <div id="wrap"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
   <div id="promo" class="row mid" hidden><span>Promote to</span></div>
   <nav class="row mid"><button class="btn" id="undo">Undo</button><button class="btn" id="reset">New game</button><button class="btn" id="flip">Flip board</button></nav>
 
@@ -105,6 +116,20 @@ summary{font:1.1rem var(--marker);cursor:pointer}
 
   <details>
     <summary>Settings</summary>
+    <div class="row">
+      <button class="btn tog" id="arrowBtn" aria-pressed="false"></button>
+      <button class="btn tog" id="hardBtn" aria-pressed="false"></button>
+      <button class="btn tog" id="runeBtn" aria-pressed="false"></button>
+    </div>
+    <div class="row">
+      <label>Light tiles <input id="lightc" type="color" value="#fdfbf7"></label>
+      <label>Dark tiles <input id="darkc" type="color" value="#ebe9e6"></label>
+      <button class="btn tog" id="hatchBtn" aria-pressed="true"></button>
+      <button class="btn" id="tilesReset">Reset tiles</button>
+    </div>
+    <div class="row">
+      <label>Hatch spacing <input id="hatchGap" type="range" min="2" max="16" step="0.5" value="6"> <output id="gapOut">6px</output></label>
+    </div>
     <div class="row">
       <label>Depth <input id="depth" type="number" min="1" max="30" value="16"></label>
       <label>Skill <input id="skill" type="number" min="0" max="20" value="20"></label>
@@ -125,6 +150,26 @@ import { Chess } from "./chess.js";
 
 const GLYPH = { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" };
 const NAME = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+const COLORS = ["#1d6fd8", "#e07b00", "#8a3ffc", "#d6246e", "#008b8b", "#b8860b"];
+// Elder Futhark runes, one per piece: Isa, Ehwaz (horse), Ansuz, Othala, Berkano, Tiwaz
+// Six unique Elder Futhark runes, one per slot (not per piece type)
+const SLOT_RUNES = [
+  // Hagalaz ᚼ - Hail, disruption, breakthrough
+  "M12 3V21M4 8l16 8M4 16l16-8",
+  // Slot 1: Uruz ᚢ - Strength, vitality, the wild ox
+  "M6 20V4l6 7 6-7v16",
+  // Slot 2: Thurisaz ᚦ - Protection, defense, the giant
+  "M8 3V21M8 6.5l8 5M8 11.5l8 5",
+  // Slot 3: Ansuz ᚨ - Communication, wisdom, the god
+  "M12 3L6 9l12 12M12 3l6 6L6 21",
+  // Slot 4: Raido ᚱ
+  "M7 21V3l9 4.5L7 12l9 4.5L7 21",
+  // Slot 5: Kaunan ᚲ
+  "M12 21V3M5 10l7-7 7 7"
+];
+const svgRune = (slotIndex) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
+  stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="${SLOT_RUNES[slotIndex]}"/></svg>`;
 const $ = (id) => document.getElementById(id);
 const game = new Chess();
 const engine = new Worker("stockfish-19-lite-single.js");
@@ -133,6 +178,7 @@ const status = (text) => ($("status").textContent = text);
 let selected = null, lines = [], best = null, depth = 0;
 let timer = null, due = false, searching = false, stale = false;
 let ready = false, newGame = false, flipped = false, promoFrom = null, promoTo = null;
+let arrowsOn = false, hard = false, runic = false, hatchOn = true, runeLog = []; // runeLog[ply] = rune slot used for that move
 
 // Read a number box, keeping it inside its min and max (0 is a valid value)
 const num = (id) => {
@@ -154,7 +200,8 @@ const runes = [...Array(6)].map((_, i) => {
   const el = document.createElement("button");
   el.className = "rune empty" + (i ? "" : " best");
   el.innerHTML = '<span class="ico"></span><span class="san"></span><span class="sc"></span>';
-  el.onclick = () => lines[i] && play(lines[i].uci);
+  el.style.setProperty("--c", COLORS[i]);
+  el.onclick = () => lines[i] && !usedNow().has(i) && play(lines[i].uci, i);
   $("runes").append(el);
   return el;
 });
@@ -218,27 +265,59 @@ function tap(sq) {
 
 const toMove = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
 
-function play(uci) {
+function play(uci, slot) {
+  const ply = game.history().length;
   game.move(toMove(uci));
+  if (slot === undefined) delete runeLog[ply]; else runeLog[ply] = slot;
   selected = null;
   changed();
 }
 
 const playBest = () => best && play(best);
 
+// Hard mode: each rune slot can be used once per side. Uses are always recorded, so Undo gives a rune back.
+const usedBy = (side) => {
+  const map = new Map(); // slot -> ply of the move it played
+  runeLog.forEach((slot, ply) => ply % 2 === (side === "w" ? 0 : 1) && map.set(slot, ply));
+  return map;
+};
+const usedNow = () => (hard ? usedBy(game.turn()) : new Map());
+
+const center = (s) => {
+  const x = s.charCodeAt(0) - 96.5, y = 8.5 - s[1];
+  return flipped ? [8 - x, 8 - y] : [x, y];
+};
+
+function arrow(uci, color, width) {
+  const [x1, y1] = center(uci.slice(0, 2)), [x2, y2] = center(uci.slice(2, 4));
+  const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+  const x = x2 - ux * 0.4, y = y2 - uy * 0.4;
+  return `<g opacity=".8" fill="${color}"><line x1="${x1}" y1="${y1}" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${width}"/>
+    <path d="M${x2} ${y2}L${x - uy * 0.25} ${y + ux * 0.25}L${x + uy * 0.25} ${y - ux * 0.25}Z"/></g>`;
+}
+
 function showRunes() {
+  const used = usedNow();
+  let svg = "";
   runes.forEach((el, i) => {
-    const l = lines[i], [ico, san, sc] = el.children;
-    el.classList.toggle("empty", !l);
-    el.setAttribute("aria-disabled", !l);
-    if (!l) { ico.textContent = san.textContent = sc.textContent = ""; ico.className = "ico"; el.ariaLabel = "Empty rune"; return; }
-    const mv = new Chess(game.fen()).move(toMove(l.uci));
-    ico.textContent = GLYPH[mv.piece] + "\uFE0E";
-    ico.className = "ico " + mv.color;
+    const l = lines[i], [ico, san, sc] = el.children, spent = used.has(i);
+    el.classList.toggle("used", spent);
+    el.classList.toggle("empty", !l && !spent);
+    el.setAttribute("aria-disabled", spent || !l);
+    ico.className = "ico";
+    ico.textContent = san.textContent = sc.textContent = "";
+    if (!spent && !l) { el.ariaLabel = "Empty rune"; return; }
+    const mv = spent ? game.history({ verbose: true })[used.get(i)] : new Chess(game.fen()).move(toMove(l.uci));
+    if (runic) ico.innerHTML = svgRune(i);
+    else { ico.textContent = GLYPH[mv.piece] + "\uFE0E"; ico.className = "ico " + mv.color; }
+    if (spent) { sc.textContent = "Used"; el.ariaLabel = `Rune ${i + 1}: used`; return; }
     san.textContent = mv.san;
     sc.textContent = l.score;
     el.ariaLabel = `Move ${i + 1}: ${mv.san}, ${l.say}`;
+    svg = arrow(l.uci, COLORS[i], Math.max(0.05, 0.2 - i * 0.025)) + svg; // best drawn on top
   });
+  $("arrows").innerHTML = arrowsOn ? svg : "";
+  $("runes").classList.toggle("arrows", arrowsOn);
 }
 
 // The engine gets the whole game, so it can see repetitions
@@ -315,20 +394,59 @@ for (const id of ["autow", "autob", "delayw", "delayb"]) $(id).onchange = () => 
 $("undo").onclick = () => {
   $("autow").checked = $("autob").checked = false; // or the move would be replayed
   game.undo();
+  runeLog.length = game.history().length; // the undone move gives its rune back
   selected = null;
   changed();
 };
 $("reset").onclick = () => {
   $("autow").checked = $("autob").checked = false; // a new game starts on your move
   game.reset();
+  runeLog = [];
   selected = null;
   newGame = true;
   changed();
 };
-$("flip").onclick = () => { flipped = !flipped; drawBoard(); };
+$("flip").onclick = () => { flipped = !flipped; drawBoard(); showRunes(); };
+
+const toggle = (id, label, on) => {
+  $(id).textContent = `${label}: ${on ? "on" : "off"}`;
+  $(id).setAttribute("aria-pressed", on);
+};
+const setToggles = () => {
+  toggle("arrowBtn", "Arrows", arrowsOn);
+  toggle("hardBtn", "Hard mode", hard);
+  toggle("runeBtn", "Real runes", runic);
+  toggle("hatchBtn", "Hatch", hatchOn);
+};
+$("arrowBtn").onclick = () => { arrowsOn = !arrowsOn; setToggles(); showRunes(); };
+$("hardBtn").onclick = () => { hard = !hard; setToggles(); showRunes(); };
+$("runeBtn").onclick = () => { runic = !runic; setToggles(); showRunes(); };
+setToggles();
+
+// Tile colors and hatch (on or off)
+function tiles() {
+  const style = $("board").style, gap = Number($("hatchGap").value); // the gradient's last stop
+  style.setProperty("--light", $("lightc").value);
+  style.setProperty("--dark", $("darkc").value);
+  style.setProperty("--hatch", hatchOn
+    ? `repeating-linear-gradient(135deg, rgba(26, 26, 26, .3) 0 1.5px, transparent 1.5px ${gap}px)` : "none");
+  $("gapOut").textContent = gap + "px";
+  $("hatchGap").disabled = !hatchOn;
+}
+$("lightc").oninput = $("darkc").oninput = $("hatchGap").oninput = tiles;
+$("hatchBtn").onclick = () => { hatchOn = !hatchOn; setToggles(); tiles(); };
+$("tilesReset").onclick = () => {
+  $("lightc").value = $("lightc").defaultValue;
+  $("darkc").value = $("darkc").defaultValue;
+  $("hatchGap").value = $("hatchGap").defaultValue;
+  hatchOn = true;
+  setToggles();
+  tiles();
+};
+tiles();
 
 send("uci");
 changed();
 </script>
 </body>
-</html>
+</html> 
