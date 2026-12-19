@@ -1,22 +1,48 @@
+<div align="center">
+
+<img src="./docs/img/icon.png" alt="Next Move icon" height="150">
+
 # Next Move
 
-A small chess analysis page that runs entirely in the browser. It uses Stockfish to show the best moves for any position, as a list and as arrows on the board.
+[![HTML5](https://img.shields.io/badge/HTML5-E34F26.svg?logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
+[![CSS3](https://img.shields.io/badge/CSS3-1572B6.svg?logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
+[![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E.svg?logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![Stockfish](https://img.shields.io/badge/Engine-Stockfish-blue.svg)](https://stockfishchess.org/)
+[![chess.js](https://img.shields.io/badge/Rules-chess.js-green.svg)](https://github.com/jhlywa/chess.js)
+[![License: GPLv3](https://img.shields.io/badge/Stockfish-License%20GPLv3-yellow.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![License: BSD-2-Clause](https://img.shields.io/badge/chess.js-License%20BSD--2--Clause-lightgrey.svg)](https://opensource.org/license/bsd-2-clause)
+
+A browser-based chess analysis page that finds top moves, displays evaluations, and lets you explore positions with Stockfish.
+
+</div>
+
+> [!NOTE]
+> Try it now!: [https://marfullsen.github.io/next-move/](https://marfullsen.github.io/next-move/)
+
+## About
+
+Find the strongest moves for any chess position with Best Moves. Play through a game, compare engine lines, and see evaluations and arrows right on the board. You can also let Stockfish play for White, Black, or both.
+
+<div align="center">
+  <img src="./docs/img/all-devices.png" alt="Best Moves chess analysis page" width="550">
+</div>
+
 
 ## Features
 
-- Play moves for both sides: tap a piece, then a square (pawns always promote to a queen)
-- Shows the top 1 to 10 moves, each with a score and a colored arrow on the board
-- Adjustable search depth (1 to 30)
-- Arrows can be hidden
-- Click a line in the list to play its first move
-- Auto-play for White and Black, each with its own seconds per move
-- The last move is highlighted: light yellow where the piece left, amber where it landed
-- Undo and New game buttons
+- **Play chess** — Select a piece and destination square; choose a promotion piece when needed
+- **Analyze positions** — Show 1–10 top moves with evaluations and colored board arrows
+- **Tune the engine** — Adjust search depth (1–30) and skill level (0–20)
+- **Explore variations** — Click a move line to play its first move; hide arrows when desired
+- **Auto-play** — Set separate move delays for White and Black
+- **Track the game** — See the last move highlighted and the current turn, check, checkmate, or draw status
+- **Board controls** — Flip the board, undo a move, or start a new game
+- **Hidden game** — 'Next Move' hides more than a chess engine. Look beyond the board to uncover a secret [Easter Egg](https://marfullsen.github.io/next-move/divine-move.html).
 
 ## Files
 
 ```
-index.html                       the page (all the code is here)
+index.html
 chess.js                         chess rules library (chess.js 1.4.0)
 stockfish-19-lite-single.js      Stockfish engine loader (Stockfish.js 19.0.1)
 stockfish-19-lite-single.wasm    Stockfish engine
@@ -55,6 +81,9 @@ Upload the whole folder to any static web host. No special server headers are ne
 Scores are shown from White's point of view: positive means White is better. `White mates in 3` means a forced mate.
 
 If the delay ends before the engine reaches the chosen depth, auto-play uses the best move found so far.
+
+> [!IMPORTANT]
+> Looking for the hidden gem? For anyone who missed the not-at-all-hidden hint at the end of the Features section, the very subtle link is [right here.](https://marfullsen.github.io/next-move/divine-move.html).
 
 ## How it works
 
