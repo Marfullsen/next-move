@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Divine Chess Runes</title>
+<meta name="claude:search" content="A playable 3D chess game styled as a black-and-white line-art phone app. Play white with rune coins that suggest moves or by tapping pieces, jump into a set opening from the Openings menu, and toggle a third rune to highlight checks, captures, threats and loose pieces.">
+<link href="https://fonts.googleapis.com/css2?family=Dosis:wght@600;800&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#e9e9e9;
+  --ink:#0a0a0a;
+  --paper:#fff;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --ease-out-expo:cubic-bezier(.16,1,.3,1);
+  box-sizing:border-box;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--page:#1c1c1e}}
+:root[data-theme=dark]{--page:#1c1c1e}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--page);
+  color:var(--ink);
+  display:grid;
+  place-items:center;
+  font-family:Inter,system-ui,sans-serif;
+  overflow:hidden;
+}
+
+/* ---------- Phone Frame ---------- */
+#phone{
+  position:relative;
+  height:min(100%,860px);
+  aspect-ratio:9/18.6;
+  max-width:100%;
+  padding:8px;
+  background:var(--paper);
+  border:2px solid #555;
+  border-radius:56px;
+  box-shadow:inset 0 0 0 3px #ccc, 0 24px 60px rgba(0,0,0,.18);
+}
+#phone>i{position:absolute;width:6px;background:#bbb;border:1px solid #555;left:-7px;height:7%;top:25%;border-radius:3px}
+#phone>i:nth-of-type(2){top:34%}
+#phone>i:nth-of-type(3){left:auto;right:-7px;top:28%;height:11%}
+#screen{
+  container-type:size;
+  position:relative;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  border:4px solid var(--ink);
+  border-radius:46px;
+  background:var(--paper);
+  overflow:hidden;
+  user-select:none;
+}
+#notch{position:absolute;top:-1px;left:25%;width:50%;height:4.2cqh;background:var(--ink);border-radius:0 0 22px 22px;z-index:5}
+#notch:after{content:"";position:absolute;left:40%;top:40%;width:20%;height:6px;border-radius:6px;background:#444}
+#status{position:absolute;right:7cqw;top:2cqh;display:flex;gap:2cqw;width:13cqw;z-index:5}
+
+/* ---------- Header & Tools ---------- */
+header{position:relative;display:flex;justify-content:space-between;align-items:center;padding:6cqh 6cqw 0;z-index:4}
+#lvl{
+  display:flex;
+  align-items:center;
+  font:800 5.5cqw Dosis,sans-serif;
+  transition:transform .22s var(--spring), opacity .45s var(--ease-out-expo), scale .45s var(--spring);
+}
+#lvl svg{width:10cqw;position:relative;transition:transform .22s var(--spring)}
+#lvl span{border:2px solid;border-left:0;border-radius:0 8px 8px 0;padding:.6cqw 3cqw .6cqw 4cqw;margin-left:-3cqw;background:var(--paper)}
+#lvl:hover{transform:translateY(-2px)}
+#lvl:active{transform:scale(.93) translateY(1px)}
+#lvl[aria-expanded="true"] svg{transform:rotate(-8deg) scale(1.06)}
+
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px dashed var(--ink);outline-offset:3px;border-radius:12px}
+
+#tools{display:flex;align-items:center;gap:4cqw}
+#tools button{
+  padding:1cqw;
+  border-radius:12px;
+  transition:transform .2s var(--spring), opacity .4s var(--ease-out-expo), scale .4s var(--spring);
+}
+#tools button:hover:not(:disabled){transform:scale(1.12)}
+#tools button:active:not(:disabled){transform:scale(.86)}
+#tools svg{display:block;width:9cqw}
+#tools button:disabled{opacity:.28;cursor:default}
+
+/* ---------- Openings Dropdown Menu ---------- */
+#menu{
+  position:absolute;
+  top:calc(100% + 2.2cqw);
+  left:6cqw;
+  right:6cqw;
+  z-index:10;
+  display:grid;
+  padding:1cqw 5cqw;
+  background:var(--paper);
+  border:3px solid;
+  border-radius:24px;
+  box-shadow:0 6px 0 var(--ink);
+  transform-origin:top left;
+  opacity:0;
+  transform:translateY(-10px) scale(.94);
+  pointer-events:none;
+  visibility:hidden;
+  transition:opacity .24s var(--ease-out-expo), transform .32s var(--spring), visibility 0s .24s;
+}
+#menu.open{
+  visibility:visible;
+  transition-delay:0s;
+  opacity:1;
+  transform:translateY(0) scale(1);
+  pointer-events:auto;
+}
+#menu button{
+  text-align:left;
+  padding:3cqw 0;
+  font:800 6cqw Dosis,sans-serif;
+  transition:transform .18s var(--spring), opacity .18s;
+}
+#menu button:hover{transform:translateX(5px)}
+#menu button:active{transform:translateX(2px) scale(.98)}
+#menu button+button{border-top:1.5px solid}
+#menu small{display:block;font:400 3.5cqw/1.4 Inter,sans-serif;opacity:.75}
+
+/* ---------- Headings ---------- */
+h1{
+  font:800 11.4cqw/1.05 Dosis,sans-serif;
+  text-align:center;
+  white-space:nowrap;
+  will-change:transform,opacity;
+}
+h1.pulse{animation:title-pop .42s var(--spring) both}
+h1.check-alert{animation:check-shake .48s var(--ease-out-expo) both}
+@keyframes title-pop{
+  0%{opacity:0;transform:translateY(8px) scale(.92)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes check-shake{
+  0%{opacity:.2;transform:scale(1.18)}
+  20%{opacity:1;transform:translateX(-4px) scale(1.06)}
+  40%{transform:translateX(4px) scale(1.04)}
+  60%{transform:translateX(-2px) scale(1.01)}
+  100%{transform:translateX(0) scale(1)}
+}
+h2{font:600 6cqw Dosis,sans-serif;text-align:center;margin-top:3.5cqh;letter-spacing:.04em}
+#zig{display:block;width:36cqw;margin:1cqh auto 0}
+
+/* ---------- 3D Board Container ---------- */
+#board{flex:1;min-height:0;position:relative;touch-action:none;cursor:grab}
+#board:active{cursor:grabbing}
+#board canvas{position:absolute;inset:0}
+
+/* ---------- Rune Coins ---------- */
+#runes{
+  display:flex;
+  justify-content:center;
+  align-items:flex-end;
+  gap:7cqw;
+  padding:0 4cqw 5cqh;
+  min-height:28cqh;
+  position:relative;
+  z-index:2;
+  perspective:600px;
+}
+.rune{
+  width:22cqw;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  transform-origin:center bottom;
+  transition:transform .24s var(--spring), opacity .25s ease;
+  will-change:transform,opacity;
+}
+.rune:hover:not(:disabled){transform:translateY(-6px) scale(1.04)}
+.rune:active:not(:disabled){transform:translateY(2px) scale(.92)}
+.rune:disabled{opacity:.35;cursor:default;transform:none}
+
+.coin{
+  position:relative;
+  width:21cqw;
+  height:21cqw;
+  border-radius:50%;
+  border:3px solid;
+  background:var(--paper);
+  box-shadow:0 5px 0 #bbb,0 6px 0 1px var(--ink);
+  display:grid;
+  place-items:center;
+  margin-bottom:2.5cqw;
+  transition:box-shadow .18s var(--spring), transform .18s var(--spring), background .2s ease;
+}
+.rune:hover:not(:disabled) .coin{
+  box-shadow:0 8px 0 #bbb,0 9px 0 1px var(--ink);
+}
+.rune:active:not(:disabled) .coin{
+  box-shadow:0 2px 0 #bbb,0 3px 0 1px var(--ink);
+}
+.coin:before{
+  content:"";
+  position:absolute;
+  width:76%;
+  aspect-ratio:1;
+  border:2px solid;
+  border-radius:50%;
+  transition:border-color .2s ease;
+}
+.coin svg{width:38%;transition:filter .2s ease, transform .24s var(--spring)}
+.rune:hover:not(:disabled) .coin svg{transform:scale(1.12)}
+
+.big{width:26cqw}
+.big .coin{width:26cqw;height:26cqw}
+/* Subtle idle breathing on the primary (big) rune coin */
+.rune.big:not(:disabled) .coin{
+  animation:rune-breathe 2.8s ease-in-out infinite;
+}
+.rune.big:hover .coin,.rune.big:active .coin{animation:none}
+@keyframes rune-breathe{
+  0%,100%{transform:translateY(0) scale(1);box-shadow:0 5px 0 #bbb,0 6px 0 1px var(--ink)}
+  50%{transform:translateY(-3.5px) scale(1.025);box-shadow:0 8.5px 0 #bbb,0 9.5px 0 1px var(--ink)}
+}
+
+.rune b{font-size:6.6cqw}
+.rune small{font-size:4.4cqw}
+
+/* Rune flip-in transition on new turn */
+.rune.flip-in{
+  animation:rune-flip .48s var(--spring) backwards;
+}
+.rune.flip-in:nth-child(2){animation-delay:.06s}
+.rune.flip-in:nth-child(3){animation-delay:.12s}
+@keyframes rune-flip{
+  0%{opacity:0;transform:translateY(14px) rotateY(-85deg) scale(.72)}
+  100%{opacity:1;transform:translateY(0) rotateY(0deg) scale(1)}
+}
+
+/* Rune Sight active state */
+.on .coin{background:var(--ink)}
+.on .coin:before{border-color:#fff}
+.on svg{filter:invert(1)}
+.on .coin:after{
+  content:"";
+  position:absolute;
+  inset:-5px;
+  border-radius:50%;
+  border:2px solid var(--ink);
+  opacity:0;
+  animation:sight-ripple 1.8s ease-out infinite;
+}
+@keyframes sight-ripple{
+  0%{transform:scale(.92);opacity:.65}
+  100%{transform:scale(1.22);opacity:0}
+}
+
+#key{
+  position:absolute;
+  bottom:0;
+  left:0;
+  right:0;
+  z-index:1;
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:0 3cqw;
+  font-size:3.2cqw;
+  pointer-events:none;
+  animation:key-in .32s var(--ease-out-expo) both;
+}
+#key:empty{display:none}
+#key i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:1cqw}
+@keyframes key-in{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* ---------- Intro Choreography ---------- */
+#screen.intro #lvl,
+#screen.intro #tools button{
+  opacity:0;
+  scale:.45;
+  transform:translateY(-14px);
+  pointer-events:none;
+}
+#screen.intro #runes{visibility:hidden}
+#screen.intro #board{pointer-events:none}
+
+#screen.ui-in #lvl,
+#screen.ui-in #tools button{
+  opacity:1;
+  scale:1;
+  transform:translateY(0);
+}
+#screen.ui-in #tools button:nth-child(1){transition-delay:.06s}
+#screen.ui-in #tools button:nth-child(2){transition-delay:.12s}
+#screen.ui-in #tools button:nth-child(3){transition-delay:.18s}
+
+#screen.rune-drop .rune{
+  animation:rune-spring-drop .82s both;
+  pointer-events:none;
+}
+#screen.rune-drop .rune:nth-child(2){animation-delay:.12s}
+#screen.rune-drop .rune:nth-child(3){animation-delay:.22s}
+@keyframes rune-spring-drop{
+  0%{transform:translateY(-85cqh) scale(.92,1.12);opacity:0;animation-timing-function:cubic-bezier(.55,.06,1,.45)}
+  48%{transform:translateY(0) scale(1.12,.86);opacity:1;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+  66%{transform:translateY(-6.5cqh) scale(.95,1.06);animation-timing-function:cubic-bezier(.55,0,.85,1)}
+  82%{transform:translateY(0) scale(1.05,.94);animation-timing-function:ease-out}
+  92%{transform:translateY(-1.6cqh) scale(.99,1.01)}
+  100%{transform:translateY(0) scale(1,1)}
+}
+
+/* Reduced motion safety */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
+
+@media(max-width:500px){
+  #phone{height:100%;width:100%;aspect-ratio:auto;padding:0;border:0;box-shadow:none;border-radius:0}
+  #screen{border:0;border-radius:0}
+  #notch,#status,#phone>i{display:none}
+  header{padding-top:2cqh}
+}
+</style>
+</head>
+<body>
+<main id="phone"><i></i><i></i><i></i>
+<div id="screen" class="intro">
+  <div id="notch"></div>
+  <svg id="status" viewBox="0 0 54 16" aria-hidden="true">
+    <path d="M2 15v-4M7 15v-7M12 15V5M17 15V1" stroke="#000" stroke-width="3"/>
+    <rect x="26" y="2" width="24" height="13" rx="3" fill="none" stroke="#000" stroke-width="1.5"/>
+    <rect x="29" y="5" width="18" height="7" rx="1"/>
+    <path d="M52 6v5" stroke="#000" stroke-width="2"/>
+  </svg>
+  <header>
+    <button id="lvl" aria-expanded="false" aria-controls="menu" title="Choose an opening">
+      <svg viewBox="0 0 40 46" fill="#fff" stroke="#000" stroke-width="2.5" stroke-linejoin="round">
+        <path d="M2 8L20 2l18 6v18q-3 12-18 18Q5 38 2 26z"/>
+        <path d="M7 12l13-4 13 4v13q-3 9-13 13-10-4-13-13z"/>
+        <path d="M17 33V14l9 6-9 6" fill="none" stroke-width="3"/>
+      </svg>
+      <span>OPENINGS</span>
+    </button>
+    <div id="tools">
+      <button id="zout" aria-label="Zoom out" title="Zoom out">
+        <svg viewBox="0 0 40 40" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round">
+          <circle cx="17" cy="17" r="12"/><path d="M26 26l9 9M11 17h12"/>
+        </svg>
+      </button>
+      <button id="zin" aria-label="Zoom in" title="Zoom in">
+        <svg viewBox="0 0 40 40" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round">
+          <circle cx="17" cy="17" r="12"/><path d="M26 26l9 9M11 17h12M17 11v12"/>
+        </svg>
+      </button>
+      <button id="new" aria-label="Restart from the first move" title="Restart">
+        <svg viewBox="0 0 40 40" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M29 5l6 6-6 6M35 11H13a8 8 0 0 0-8 8v2M11 35l-6-6 6-6M5 29h22a8 8 0 0 0 8-8v-2"/>
+        </svg>
+      </button>
+    </div>
+    <div id="menu" aria-hidden="true"></div>
+  </header>
+  <h2>DIVINE CHESS RUNES</h2>
+  <h1 id="title" aria-live="polite">WHITE TO MOVE</h1>
+  <svg id="zig" viewBox="0 0 120 10" fill="none" stroke="#000" stroke-width="1.6">
+    <path d="M1 8l6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6"/>
+  </svg>
+  <div id="board" aria-label="3D chess board. Drag to rotate."></div>
+  <nav id="runes"></nav>
+</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+const $=s=>document.querySelector(s), T=THREE, box=$('#board');
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+box.appendChild(renderer.domElement);
+const scene=new T.Scene(), cam=new T.OrthographicCamera(-6,6,5,-5,1,100);
+
+// ---------- easing helpers ----------
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const easeOutCubic=t=>1-Math.pow(1-t,3);
+const easeOutExpo=t=>t===1?1:1-Math.pow(2,-10*t);
+const easeInOutCubic=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const easeOutBack=(t,s=1.70158)=>1+(s+1)*Math.pow(t-1,3)+s*Math.pow(t-1,2);
+const easeOutElastic=t=>{
+  if(t===0||t===1)return t;
+  return Math.pow(2,-10*t)*Math.sin((t*10-0.75)*(2*Math.PI)/3)+1;
+};
+
+// ---------- line-art materials ----------
+const toon=c=>new T.ShaderMaterial({
+  uniforms:{c:{value:new T.Color(c)}},
+  vertexShader:'varying vec3 n;void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 c;varying vec3 n;void main(){gl_FragColor=vec4(c*(dot(normalize(n),vec3(.64,.45,.62))>.3?1.:.82),1.);}',
+  polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1
+});
+const hull=new T.ShaderMaterial({
+  side:T.BackSide,
+  vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normal*.022,1.);}',
+  fragmentShader:'void main(){gl_FragColor=vec4(0.,0.,0.,1.);}'
+});
+const ink=new T.LineBasicMaterial({color:0x111111}), skin={w:toon('#ffffff'),b:toon('#8d8d8d')};
+
+// ---------- piece geometry ----------
+const lathe=p=>new T.LatheGeometry(p.map(a=>new T.Vector2(...a)),28);
+const at=(g,x,y,z)=>g.translate(x,y,z);
+const ball=(r,x,y,z)=>at(new T.SphereGeometry(r,16,12),x,y,z);
+const cube=(w,h,d,x,y,z)=>at(new T.BoxGeometry(w,h,d),x,y,z);
+const ring=(n,r,f)=>[...Array(n)].map((_,i)=>{const a=i/n*Math.PI*2;return f(Math.cos(a)*r,Math.sin(a)*r)});
+const head=new T.Shape();
+[[-.24,.22],[.22,.22],[.17,.42],[.04,.6],[.33,.57],[.39,.7],[.15,.93],[.07,.98],[.02,1.14],[-.08,.99],[-.22,.86],[-.29,.58]].forEach((p,i)=>head[i?'lineTo':'moveTo'](...p));
+const GEO={
+  p:[lathe([[0,0],[.3,0],[.3,.1],[.22,.15],[.12,.43],[.21,.47],[.21,.51],[.08,.54],[0,.54]]),ball(.17,0,.67,0)],
+  r:[lathe([[0,0],[.36,0],[.36,.12],[.27,.18],[.22,.62],[.31,.68],[.31,.83],[0,.83]]),...ring(6,.23,(x,z)=>cube(.11,.13,.11,x,.89,z))],
+  n:[lathe([[0,0],[.36,0],[.36,.12],[.28,.17],[.28,.24],[0,.24]]),at(new T.ExtrudeGeometry(head,{depth:.18,bevelThickness:.05,bevelSize:.025,bevelSegments:1}),0,0,-.09),ball(.035,.11,.86,.14),ball(.035,.11,.86,-.14)],
+  b:[lathe([[0,0],[.35,0],[.35,.11],[.25,.17],[.11,.66],[.23,.72],[.11,.79],[.2,.97],[.14,1.12],[0,1.23]]),ball(.07,0,1.27,0)],
+  q:[lathe([[0,0],[.38,0],[.38,.12],[.27,.19],[.13,.86],[.25,.92],[.14,.99],[.25,1.25],[0,1.21]]),...ring(8,.22,(x,z)=>ball(.055,x,1.28,z)),ball(.09,0,1.32,0)],
+  k:[lathe([[0,0],[.39,0],[.39,.12],[.28,.2],[.15,.93],[.27,1],[.15,1.06],[.24,1.31],[0,1.37]]),cube(.09,.3,.09,0,1.5,0),cube(.26,.09,.09,0,1.52,0)]
+};
+for(const k in GEO)GEO[k]=GEO[k].map(g=>[g,new T.EdgesGeometry(g,35)]);
+function makePiece({type,color}){
+  const o=new T.Group();
+  for(const [g,e] of GEO[type])o.add(new T.Mesh(g,skin[color]),new T.Mesh(g,hull),new T.LineSegments(e,ink));
+  if(type==='n')o.rotation.y=color==='w'?Math.PI/2:-Math.PI/2;
+  o.rotation.order='XZY';
+  o.userData.baseRotY=o.rotation.y;
+  o.scale.setScalar(.95);
+  return o;
+}
+
+// ---------- board & FX groups ----------
+const FILES='abcdefgh', pos=s=>new T.Vector3(FILES.indexOf(s[0])-3.5,0,4.5-s[1]);
+const tiles=new T.Group(), pieces=new T.Group(), marks=new T.Group(), fxGroup=new T.Group(), sideGroup=new T.Group();
+scene.add(tiles,sideGroup,pieces,marks,fxGroup);
+
+const flat=c=>new T.MeshBasicMaterial({color:c,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+const sqGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2), sqEdge=new T.EdgesGeometry(sqGeo);
+for(let f=0;f<8;f++)for(let r=1;r<=8;r++){
+  const s=FILES[f]+r, m=new T.Mesh(sqGeo,flat((f+r)%2?0xd6d6d6:0xffffff));
+  const p=pos(s);
+  m.position.copy(p);
+  m.userData.sq=s;
+  m.userData.baseY=0;
+  m.userData.dist=Math.hypot(p.x,p.z);
+  m.add(new T.LineSegments(sqEdge,ink));
+  tiles.add(m);
+}
+function side(labels,rot){
+  const c=document.createElement('canvas');c.width=1024;c.height=64;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1024,64);
+  x.fillStyle='#111';x.font='600 40px Dosis,sans-serif';x.textAlign='center';x.textBaseline='middle';
+  [...labels].forEach((l,i)=>x.fillText(l,64+i*128,32));
+  const g=new T.PlaneGeometry(8,.5), m=new T.Mesh(g,new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));
+  m.add(new T.LineSegments(new T.EdgesGeometry(g),ink));
+  m.rotation.y=rot;m.position.set(Math.sin(rot)*4,-.25,Math.cos(rot)*4);sideGroup.add(m);
+}
+function sides(){sideGroup.clear();side(FILES,0);side('12345678',Math.PI/2);side('hgfedcba',Math.PI);side('87654321',-Math.PI/2)}
+document.fonts.load('600 40px Dosis').then(()=>{sides();draw()},()=>{sides();draw()});
+
+// ---------- camera, damping, zoom & shake ----------
+let az=Math.PI/4, azVel=0, dragging=false, introActive=false;
+let targetZoom=1, zoomLevel=0;
+let shakeAmt=0, shakeX=0, shakeY=0, el=0.6;
+let loopRunning=false;
+
+// Active 2D shockwave rings on captures
+const shockwaves=[];
+function spawnShockwave(sq){
+  if(reducedMotion())return;
+  const g=new T.RingGeometry(.16,.24,36);
+  const m=new T.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.95,side:T.DoubleSide,depthTest:false});
+  const mesh=new T.Mesh(g,m);
+  mesh.rotation.x=-Math.PI/2;
+  const p=pos(sq);
+  mesh.position.set(p.x,.025,p.z);
+  mesh.renderOrder=4;
+  fxGroup.add(mesh);
+  shockwaves.push({mesh,mat:m,t0:performance.now(),dur:480});
+  ensureLoop();
+}
+
+function triggerShake(amount=0.18){
+  if(reducedMotion())return;
+  shakeAmt=Math.max(shakeAmt,amount);
+  ensureLoop();
+}
+
+function draw(){
+  const d=30;
+  cam.position.set(
+    d*Math.cos(el)*Math.sin(az)+shakeX,
+    d*Math.sin(el)+shakeY,
+    d*Math.cos(el)*Math.cos(az)
+  );
+  cam.lookAt(shakeX*.3,.2+shakeY*.3,0);
+  renderer.render(scene,cam);
+}
+
+// Continuous lightweight RAF loop when any physics/FX/sight animation needs it
+let lastTime=performance.now();
+function ensureLoop(){
+  if(loopRunning)return;
+  loopRunning=true;
+  lastTime=performance.now();
+  requestAnimationFrame(tick);
+}
+function tick(now){
+  const dt=Math.min(0.05,(now-lastTime)/1000);
+  lastTime=now;
+  let dirty=false;
+
+  // Inertia damping after dragging board
+  if(!dragging&&!introActive&&Math.abs(azVel)>0.00025){
+    az+=azVel*dt*60;
+    azVel*=Math.pow(0.04,dt); // crisp friction
+    dirty=true;
+  } else if(!dragging&&!introActive&&azVel!==0){
+    azVel=0;
+  }
+
+  // Smooth zoom interpolation
+  if(!introActive&&Math.abs(targetZoom-cam.zoom)>0.0008){
+    cam.zoom+=(targetZoom-cam.zoom)*(1-Math.pow(0.0005,dt));
+    cam.updateProjectionMatrix();
+    dirty=true;
+  } else if(!introActive&&cam.zoom!==targetZoom){
+    cam.zoom=targetZoom;
+    cam.updateProjectionMatrix();
+    dirty=true;
+  }
+
+  // Impact camera shake decay
+  if(shakeAmt>0.002){
+    shakeX=(Math.random()*2-1)*shakeAmt;
+    shakeY=(Math.random()*2-1)*shakeAmt*0.65;
+    shakeAmt*=Math.pow(0.00015,dt);
+    dirty=true;
+  } else if(shakeAmt!==0){
+    shakeAmt=0;shakeX=0;shakeY=0;dirty=true;
+  }
+
+  // Capture shockwave rings
+  for(let i=shockwaves.length-1;i>=0;i--){
+    const sw=shockwaves[i];
+    const k=clamp((now-sw.t0)/sw.dur);
+    const e=easeOutExpo(k);
+    sw.mesh.scale.setScalar(1+e*3.8);
+    sw.mat.opacity=(1-k)*0.9;
+    dirty=true;
+    if(k>=1){
+      fxGroup.remove(sw.mesh);
+      sw.mesh.geometry.dispose();
+      sw.mat.dispose();
+      shockwaves.splice(i,1);
+    }
+  }
+
+  // Rune Sight pulsing & arc draw-in
+  if(typeof window.__updateSight==='function'){
+    if(window.__updateSight(now))dirty=true;
+  }
+
+  if(dirty)draw();
+  if(dirty||introActive||dragging||shockwaves.length||(window.__sightNeedsLoop&&window.__sightNeedsLoop())){
+    requestAnimationFrame(tick);
+  } else {
+    loopRunning=false;
+  }
+}
+
+new ResizeObserver(()=>{
+  const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;
+  const hw=Math.max(5.9,4.3*w/h),hh=hw*h/w;
+  Object.assign(cam,{left:-hw,right:hw,top:hh,bottom:-hh});
+  cam.updateProjectionMatrix();
+  renderer.setSize(w,h);draw();
+}).observe(box);
+
+// ---------- game ----------
+const game=new Chess();
+const RUNES=[
+  ['Ansuz','M11 3V29M11 4L22 12M11 12L22 20'],
+  ['Hagalaz','M8 3V29M24 3V29M8 9L24 18M8 15L24 24'],
+  ['Berkano','M10 3V29L22 22L10 16L22 10L10 3'],
+  ['Tiwaz','M16 29V3M7 12L16 3L25 12'],
+  ['Algiz','M16 29V3M7 5L16 15L25 5'],
+  ['Raidho','M10 29V3L22 9L10 17L22 29']
+];
+const OPENINGS=[
+  ['English Opening','1. c4 e5 2. Nc3 Nf6 3. g3 d5 4. cxd5 Nxd5 5. Bg2 Nb6'],
+  ['Pirc Defense','1. e4 d6 2. d4 Nf6 3. Nc3 g6'],
+  ['Scotch Gambit','1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Bc4 Bc5'],
+  ['Scholar’s Mate variation','1. e4 e5 2. Bc4 Nc6 3. Qh5 Qf6 4. Qxe5+ Be7']
+];
+let selected=null,busy=false,options=[],gen=0,turns=0,firstRender=true;
+
+function sync(){
+  pieces.clear();
+  for(const t of tiles.children){
+    const p=game.get(t.userData.sq);if(!p)continue;
+    const o=makePiece(p);o.position.copy(t.position);o.userData.sq=t.userData.sq;pieces.add(o);
+  }
+}
+function mark(list){
+  for(const m of marks.children){m.geometry.dispose();m.material.dispose()}
+  marks.clear();
+  for(const [s,dot] of list){
+    const m=new T.Mesh(dot?new T.CircleGeometry(.17,24):new T.RingGeometry(.4,.48,32),new T.MeshBasicMaterial({color:0x111111,side:T.DoubleSide}));
+    m.rotation.x=-Math.PI/2;m.position.copy(pos(s)).y=.012;marks.add(m);
+  }
+  draw();
+}
+const VAL={p:100,n:320,b:330,r:500,q:900,k:0};
+function evaluate(){
+  let v=0;
+  for(const t of tiles.children){
+    const s=t.userData.sq,p=game.get(s);if(!p)continue;
+    const c=7-Math.abs(FILES.indexOf(s[0])-3.5)-Math.abs(s[1]-4.5);
+    v+=(p.color==='w'?1:-1)*(VAL[p.type]+('pnb'.includes(p.type)?c*6:0));
+  }
+  return v;
+}
+const legal=o=>game.moves({verbose:true,...o}).filter(m=>!m.promotion||m.promotion==='q');
+function rank(){
+  const me=game.turn()==='w'?1:-1;
+  return legal().map(m=>{
+    game.move(m);
+    const replies=legal();
+    let worst=replies.length?1e9:game.in_check()?1e5:0;
+    for(const r of replies){game.move(r);worst=Math.min(worst,me*evaluate());game.undo()}
+    if(game.in_threefold_repetition())worst-=60;
+    game.undo();
+    return {m,v:worst+Math.random()*9+(m.flags.includes('k')?40:0)};
+  }).sort((a,b)=>b.v-a.v).map(x=>x.m);
+}
+function renderRunes(animateFlip=false){
+  const order=options.length>2?[1,0,2]:options.map((_,i)=>i);
+  $('#runes').replaceChildren(...order.map(i=>{
+    const m=options[i],[name,d]=RUNES[turns?(turns*3+i)%6:[1,0,2][i]],b=document.createElement('button');
+    b.className='rune'+(i===0?' big':'')+(animateFlip&&!firstRender&&!reducedMotion()?' flip-in':'');
+    b.disabled=busy;
+    b.innerHTML=`<span class="coin"><svg viewBox="0 0 32 32" fill="none" stroke="#000" stroke-width="3" stroke-linejoin="round"><path d="${d}"/></svg></span><b>${m.san}</b><small>${name}</small>`;
+    b.onpointerenter=b.onfocus=()=>!busy&&mark([[m.from],[m.to,1]]);
+    b.onpointerleave=b.onblur=()=>!busy&&mark([]);
+    b.onclick=()=>play(m);
+    return b;
+  }));
+  firstRender=false;
+}
+let prevTitle='';
+function status(){
+  const next=game.in_checkmate()?(game.turn()==='b'?'YOU WIN':'BLACK WINS'):game.game_over()?'DRAW':game.turn()==='b'?'BLACK’S TURN':game.in_check()?'CHECK!':'WHITE TO MOVE';
+  const h1=$('#title');
+  if(next!==prevTitle){
+    h1.textContent=next;
+    prevTitle=next;
+    h1.classList.remove('pulse','check-alert');
+    void h1.offsetWidth;
+    if(next==='CHECK!'||next==='YOU WIN'||next==='BLACK WINS')h1.classList.add('check-alert');
+    else h1.classList.add('pulse');
+  }
+}
+
+// ---------- Enhanced Piece Movement & Capture Physics ----------
+function play(m){
+  if(busy)return;
+  busy=true;selected=null;mark([]);
+  $('#runes').querySelectorAll('button').forEach(b=>b.disabled=true);
+  const id=gen, find=s=>pieces.children.find(o=>o.userData.sq===s);
+  const mainPiece=find(m.from);
+  const isKnight=m.piece==='n';
+  const castle=m.flags.includes('k')?['h','f']:m.flags.includes('q')?['a','d']:null;
+  const movers=[[mainPiece,m.to,isKnight?1.75:0.65,m.from]];
+  if(castle)movers.push([find(castle[0]+m.from[1]),castle[1]+m.from[1],1.55,castle[0]+m.from[1]]);
+  const captureSq=m.flags.includes('e')?m.to[0]+m.from[1]:m.to;
+  const victim=find(captureSq);
+  const fromPos=movers.map(x=>x[0].position.clone());
+  const toPos=movers.map(x=>pos(x[1]));
+  const dirs=movers.map((x,i)=>toPos[i].clone().sub(fromPos[i]).normalize());
+  const t0=performance.now();
+  const still=reducedMotion();
+  const totalDur=still?1:(isKnight?590:castle?620:540);
+  let impacted=false;
+
+  (function step(now){
+    if(id!==gen)return;
+    const raw=still?1:clamp((now-t0)/totalDur);
+
+    // Phases: 0..0.14 anticipation | 0.14..0.76 flight | 0.76..1.0 landing settle
+    const antEnd=0.14, flyEnd=0.76;
+
+    movers.forEach(([o,to,h],i)=>{
+      const f=fromPos[i], t=toPos[i], dir=dirs[i];
+      if(raw<antEnd){
+        // Tiny dip / squash anticipation before lifting
+        const a=raw/antEnd;
+        const s=Math.sin(a*Math.PI);
+        o.position.set(f.x-dir.x*0.04*s, 0, f.z-dir.z*0.04*s);
+        o.scale.set(0.95*(1+0.08*s), 0.95*(1-0.11*s), 0.95*(1+0.08*s));
+        o.rotation.set(dir.z*-0.08*s, o.userData.baseRotY||0, dir.x*0.08*s);
+      } else if(raw<flyEnd){
+        // Smooth arc flight with pitch/tilt into travel direction
+        const p=(raw-antEnd)/(flyEnd-antEnd);
+        const e=easeInOutCubic(p);
+        const arc=Math.sin(e*Math.PI);
+        o.position.lerpVectors(f,t,e);
+        o.position.y=arc*h;
+        // Stretch subtly upward on takeoff/peak
+        const stretch=arc*(isKnight?0.12:0.06);
+        o.scale.set(0.95*(1-stretch*0.45), 0.95*(1+stretch), 0.95*(1-stretch*0.45));
+        const tilt=Math.cos(e*Math.PI)*(isKnight?0.26:0.15);
+        o.rotation.set(dir.z*tilt, o.userData.baseRotY||0, -dir.x*tilt);
+      } else {
+        // Landing impact & springy squash-and-stretch settle
+        const l=(raw-flyEnd)/(1-flyEnd);
+        const bounce=Math.sin(l*Math.PI*2.2)*Math.exp(-l*4.2);
+        o.position.set(t.x, Math.max(0, Math.abs(bounce)*0.045), t.z);
+        o.scale.set(0.95*(1-bounce*0.14), 0.95*(1+bounce*0.17), 0.95*(1-bounce*0.14));
+        o.rotation.set(0, o.userData.baseRotY||0, 0);
+      }
+    });
+
+    // Trigger capture shockwave & camera shake right as mover touches down
+    if(victim){
+      if(raw>=antEnd&&raw<flyEnd){
+        const p=(raw-antEnd)/(flyEnd-antEnd);
+        const shrink=Math.max(0.001,1-easeInOutCubic(p)*1.02);
+        victim.scale.setScalar(0.95*shrink);
+        victim.position.y=p*0.45;
+        victim.rotation.y=(victim.userData.baseRotY||0)+p*Math.PI*2.4;
+      } else if(raw>=flyEnd){
+        victim.visible=false;
+      }
+    }
+    if(raw>=flyEnd&&!impacted){
+      impacted=true;
+      if(victim){
+        spawnShockwave(captureSq);
+        triggerShake(0.24);
+      } else if(castle){
+        triggerShake(0.09);
+      }
+    }
+
+    draw();
+    if(raw<1)return requestAnimationFrame(step);
+
+    game.move(m);sync();mark([[m.from],[m.to]]);status();
+    if(game.game_over()){options=[];renderRunes();return}
+    if(game.turn()==='b'){
+      setTimeout(()=>{
+        if(id!==gen)return;
+        const r=rank()[0];busy=false;play(r);
+      },320);
+    } else {
+      turns++;options=rank().slice(0,3);busy=false;renderRunes(true);
+    }
+  })(t0);
+}
+
+function start(line=''){
+  gen++;game.reset();
+  let last;
+  for(const s of line.replace(/\d+\. /g,'').split(' ').filter(Boolean))last=game.move(s);
+  selected=null;busy=false;turns=game.history().length/2;
+  options=last?rank().slice(0,3):['e4','d4','Nf3'].map(s=>legal().find(m=>m.san===s));
+  sync();mark(last?[[last.from],[last.to]]:[]);status();renderRunes(!firstRender);
+}
+
+// ---------- input: tap to move, drag to rotate with inertia ----------
+const ray=new T.Raycaster();
+let down=null;
+box.onpointerdown=e=>{
+  if(introActive)return;
+  dragging=true;azVel=0;
+  down={x:e.clientX,lastX:e.clientX,lastT:performance.now(),az,moved:false};
+  box.setPointerCapture(e.pointerId);
+};
+box.onpointermove=e=>{
+  if(!down)return;
+  const now=performance.now(), dxTotal=e.clientX-down.x, dxStep=e.clientX-down.lastX;
+  if(Math.abs(dxTotal)>6)down.moved=true;
+  if(down.moved){
+    const dAz=-dxStep*0.0085;
+    az+=dAz;
+    const dt=Math.max(1,now-down.lastT);
+    azVel=dAz*(16.67/dt)*0.9; // velocity scaled per frame
+    draw();
+  }
+  down.lastX=e.clientX;down.lastT=now;
+};
+box.onpointercancel=()=>{dragging=false;down=null};
+box.onpointerup=e=>{
+  if(down&&performance.now()-down.lastT>80)azVel=0;
+  const tap=down&&!down.moved;
+  dragging=false;down=null;
+  if(!tap){ensureLoop();return}
+  if(busy||game.game_over())return;
+  const r=box.getBoundingClientRect();
+  ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
+  let o=ray.intersectObjects([tiles,pieces],true).find(h=>h.object.isMesh)?.object;
+  while(o&&!o.userData.sq)o=o.parent;
+  const sq=o?.userData.sq;
+  const move=selected&&legal({square:selected}).find(m=>m.to===sq);
+  if(move)return play(move);
+  const p=sq&&game.get(sq);
+  selected=p&&p.color==='w'?sq:null;
+  mark(selected?[[sq],...legal({square:sq}).map(m=>[m.to,m.captured?0:1])]:[]);
+};
+
+// ---------- openings menu, zoom & restart ----------
+const menu=$('#menu'),opener=$('#lvl');
+const show=open=>{
+  menu.classList.toggle('open',open);
+  menu.setAttribute('aria-hidden',!open);
+  opener.setAttribute('aria-expanded',open);
+};
+menu.replaceChildren(...OPENINGS.map(([name,line])=>{
+  const b=document.createElement('button');
+  b.innerHTML=`${name}<small>${line}</small>`;
+  b.onclick=()=>{show(false);start(line)};
+  return b;
+}));
+opener.onclick=()=>show(!menu.classList.contains('open'));
+addEventListener('pointerdown',e=>{if(!menu.contains(e.target)&&!opener.contains(e.target))show(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape')show(false)});
+$('#new').onclick=()=>{show(false);start()};
+
+function setZoom(n){
+  zoomLevel=Math.max(-2,Math.min(3,n));
+  targetZoom=1+zoomLevel*.2;
+  $('#zout').disabled=zoomLevel===-2;
+  $('#zin').disabled=zoomLevel===3;
+  if(reducedMotion()){
+    cam.zoom=targetZoom;cam.updateProjectionMatrix();draw();
+  } else {
+    ensureLoop();
+  }
+}
+$('#zout').onclick=()=>setZoom(zoomLevel-1);
+$('#zin').onclick=()=>setZoom(zoomLevel+1);
+
+start();
+</script>
+
+<!-- Rune Sight (Kenaz) with smooth arc draw-in & pulsing loose rings -->
+<script>
+(()=>{
+const V={p:1,n:3,b:3,r:5,q:9,k:100};
+const L={check:['Checks','#2563eb'],win:['Winning captures','#15803d'],even:['Even trades','#eab308'],threat:['Threats','#dc2626'],loose:['Loose pieces','#c026d3']};
+const SQ=[...FILES].flatMap(f=>[1,2,3,4,5,6,7,8].map(r=>f+r));
+
+const chk=m=>m.san.endsWith('#')?2:m.san.endsWith('+')?1:0;
+const moves=g=>g.moves({verbose:true}).filter(m=>!m.promotion||m.promotion==='q');
+function gain(g,m){g.move(m.san);const r=(V[m.captured]||0)+(m.promotion?8:0)-best(g,m.to);g.undo();return r}
+function best(g,sq){const c=moves(g).filter(m=>m.to===sq&&m.captured).sort((a,b)=>V[a.piece]-V[b.piece]);return c.length?Math.max(0,gain(g,c[0])):0}
+function attacks(g,from,to){
+  const p=g.get(from),dx=FILES.indexOf(to[0])-FILES.indexOf(from[0]),dy=to[1]-from[1],ax=Math.abs(dx),ay=Math.abs(dy);
+  if(!ax&&!ay)return false;
+  if(p.type==='p')return ax===1&&dy===(p.color==='w'?1:-1);
+  if(p.type==='n')return ax*ay===2;
+  if(p.type==='k')return ax<2&&ay<2;
+  const diag=ax===ay,line=!ax||!ay;
+  if(!(p.type==='b'?diag:p.type==='r'?line:diag||line))return false;
+  for(let k=1;k<Math.max(ax,ay);k++)if(g.get(FILES[FILES.indexOf(from[0])+Math.sign(dx)*k]+(+from[1]+Math.sign(dy)*k)))return false;
+  return true;
+}
+const flip=fen=>{const f=fen.split(' ');f[1]=f[1]==='w'?'b':'w';f[3]='-';return f.join(' ')};
+function analyse(fen){
+  const g=new Chess(fen),out=[],hot=new Set(),o=g.in_check()?null:new Chess(flip(fen));
+  const add=(k,m)=>out.push({k,from:m.from,to:m.to});
+  const victim=m=>m.flags.includes('e')?m.to[0]+m.from[1]:m.to;
+  moves(g).forEach(m=>{
+    if(chk(m))add('check',m);
+    if(m.captured){const r=gain(g,m);if(r>0){add('win',m);hot.add(victim(m))}else if(!r)add('even',m)}
+  });
+  if(o)moves(o).forEach(m=>{const r=m.captured?gain(o,m):0;if(r>0)hot.add(victim(m));if(chk(m)===2||r>0)add('threat',m)});
+  SQ.forEach(s=>{
+    const p=g.get(s);if(!p||p.type==='k')return;
+    let a=0,d=0,low=99;
+    SQ.forEach(t=>{const q=g.get(t);if(q&&attacks(g,t,s)){if(q.color===p.color)d++;else{a++;low=Math.min(low,V[q.type])}}});
+    const h=hot.has(s)||(!o&&p.color===g.turn()&&a>0&&(!d||a>d||low<V[p.type]));
+    if(h||!d)out.push({k:'loose',to:s,hot:h});
+  });
+  return out;
+}
+
+const sight=new T.Group();scene.add(sight);
+const key=document.createElement('div');key.id='key';box.append(key);
+let seeing=false, sightStart=0, sightMeshes=[], sightRings=[];
+
+const shape=(geo,color,depthTest=false)=>{
+  const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,depthTest,transparent:true,opacity:0,side:T.DoubleSide}));
+  m.renderOrder=2;sight.add(m);return m;
+};
+
+function paint(){
+  sight.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});sight.clear();key.innerHTML='';sightMeshes=[];sightRings=[];
+  if(seeing&&game.turn()==='w'&&!game.game_over()){
+    const found=analyse(game.fen()),seen={};
+    let idx=0;
+    for(const {k,from,to,hot} of found){
+      const c=L[k][1],b=pos(to);
+      if(k==='loose'){
+        const grp=new T.Group();
+        grp.position.set(b.x,.03,b.z);
+        for(let j=0;j<(hot?1:8);j++){
+          const r=new T.Mesh(
+            new T.RingGeometry(.4,.49,hot?32:4,1,j*Math.PI/4,hot?Math.PI*2:.5),
+            new T.MeshBasicMaterial({color:c,depthTest:true,transparent:true,opacity:0,side:T.DoubleSide})
+          );
+          r.rotation.x=-Math.PI/2;r.renderOrder=2;grp.add(r);
+          sightMeshes.push({mat:r.material,delay:0,targetOpacity:.88});
+        }
+        sight.add(grp);
+        sightRings.push({grp,phase:idx*0.65,hot});
+        idx++;
+        continue;
+      }
+      const a=pos(from),id=[from,to].sort().join(''),n=seen[id]=(seen[id]||0)+1;
+      a.y=b.y=.15;
+      const mid=a.clone().lerp(b,.5);mid.y=.6+n*.8;
+      const curve=new T.QuadraticBezierCurve3(a,mid,b),dir=curve.getTangent(1);
+      const tube=shape(new T.TubeGeometry(curve,32,.055,8),c);
+      const tip=shape(new T.ConeGeometry(.17,.36,16),c);
+      tip.position.copy(b).addScaledVector(dir,-.04);
+      tip.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir);
+      const delay=Math.min(0.28,idx*0.035);
+      sightMeshes.push({mesh:tube,mat:tube.material,delay,targetOpacity:.85,scaleArc:true});
+      sightMeshes.push({mesh:tip,mat:tip.material,delay:delay+0.08,targetOpacity:.9,popTip:true});
+      idx++;
+    }
+    key.innerHTML=Object.entries(L).map(([k,[name,c]])=>`<span><i style="background:${c}"></i>${name} ${found.filter(m=>m.k===k).length}</span>`).join('');
+    sightStart=performance.now();
+    if(reducedMotion()){
+      sightMeshes.forEach(s=>s.mat.opacity=s.targetOpacity);
+    } else {
+      ensureLoop();
+    }
+  }
+  draw();
+}
+
+window.__sightNeedsLoop=()=>seeing&&game.turn()==='w'&&!game.game_over()&&!reducedMotion();
+window.__updateSight=now=>{
+  if(!seeing||!sightMeshes.length)return false;
+  const elapsed=(now-sightStart)/1000;
+  let active=false;
+  for(const s of sightMeshes){
+    const k=reducedMotion()?1:clamp((elapsed-s.delay)/0.32);
+    const e=easeOutCubic(k);
+    s.mat.opacity=s.targetOpacity*e;
+    if(s.popTip&&s.mesh){
+      const sc=reducedMotion()?1:easeOutBack(k,2.0);
+      s.mesh.scale.setScalar(Math.max(0.01,sc));
+    }
+    if(k<1)active=true;
+  }
+  for(const r of sightRings){
+    const pulse=reducedMotion()?1:1+Math.sin(elapsed*4.2+r.phase)*(r.hot?0.09:0.055);
+    r.grp.scale.setScalar(pulse);
+    active=true;
+  }
+  return active;
+};
+
+const eye=document.createElement('button');
+function label(){
+  eye.className='rune'+(seeing?' on':'');
+  eye.setAttribute('aria-pressed',seeing);
+  eye.innerHTML=`<span class="coin"><svg viewBox="0 0 32 32" fill="none" stroke="#000" stroke-width="3" stroke-linejoin="round"><path d="M22 5L10 16L22 27"/></svg></span><b>${seeing?'Hide':'Sight'}</b><small>Kenaz</small>`;
+}
+eye.onclick=()=>{seeing=!seeing;label();paint()};
+const oldRunes=renderRunes,oldPlay=play;
+renderRunes=(animateFlip=false)=>{
+  oldRunes(animateFlip);
+  if(!game.game_over()){
+    const nav=$('#runes');
+    if(options.length>2)nav.lastElementChild.remove();
+    eye.disabled=busy;
+    nav.append(eye);
+  }
+  paint();
+};
+play=m=>{if(!busy){sight.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});sight.clear();key.innerHTML='';sightMeshes=[];sightRings=[]}oldPlay(m)};
+label();renderRunes(false);
+})();
+</script>
+
+<!-- Choreographed Intro Sequence: swoop-in camera, tile ripple, piece wave, spring UI & runes -->
+<script>
+(()=>{
+  const scr=$('#screen');
+  if(!scr||typeof cam==='undefined')return;
+  if(reducedMotion()){scr.classList.remove('intro');return}
+
+  introActive=true;
+  scr.classList.add('intro');
+
+  const endAz=Math.PI/4;
+  const endEl=0.6;
+  const MS=3000;
+
+  // Hide board elements initially for staggered arrival
+  tiles.children.forEach(t=>{
+    t.position.y=-2.6;
+    t.scale.setScalar(0.01);
+  });
+  pieces.children.forEach(p=>{
+    p.position.y=2.4;
+    p.scale.setScalar(0.001);
+  });
+  sideGroup.scale.set(1,0.001,1);
+
+  const t0=performance.now();
+  requestAnimationFrame(function intro(now){
+    const k=clamp((now-t0)/MS);
+
+    // Dramatic swoop-in orbit with smooth easeOutExpo & subtle zoom overshoot
+    const orbitE=easeOutExpo(k);
+    az = endAz - Math.PI * 1.35 * (1 - orbitE);//az=endAz-Math.PI*2*(1-easeInOutCubic(k));
+    el=endEl+0.35*(1-orbitE);
+    const zoomK = clamp(k / 0.88);
+    cam.zoom = 0.35 + 0.65 * easeOutBack(zoomK, 1.1);
+    //cam.zoom=.35+.65*easeOutCubic(clamp(k/.5))+.25*Math.sin(Math.PI*clamp((k-.35)/.65));
+    cam.updateProjectionMatrix();
+
+    // Board side labels unfold smoothly
+    const sideK=clamp((k-0.18)/0.36);
+    sideGroup.scale.set(1,easeOutBack(sideK,1.4),1);
+
+    // Staggered tile ripple drop-in from center outward
+    tiles.children.forEach(t=>{
+      const delay=t.userData.dist*0.065;
+      const tk=clamp((k-delay)/0.32);
+      const te=easeOutBack(tk,1.5);
+      t.position.y=-2.2*(1-easeOutCubic(tk));
+      t.scale.setScalar(Math.max(0.01,te));
+    });
+
+    // Pieces wave in outer-to-inner with crisp elastic pop
+    pieces.children.forEach(p=>{
+      const d=Math.hypot(p.position.x,p.position.z);
+      const delay=0.22+(5.0-d)*0.055;
+      const pk=clamp((k-delay)/0.36);
+      const pe=easeOutBack(pk,1.8);
+      p.position.y=2.2*(1-easeOutCubic(pk));
+      p.scale.setScalar(Math.max(0.001,0.95*pe));
+    });
+
+    draw();
+    // Reveal header UI & drop rune coins early (at 75% of the intro)
+    if (k >= 0.15 && !scr.classList.contains('rune-drop')) {
+      scr.classList.remove('intro'); // Makes UI visible, but introActive still blocks clicks
+      scr.classList.add('ui-in', 'rune-drop');
+    }
+
+    if(k < 1) return requestAnimationFrame(intro);
+
+    // Lock exact resting values at 100%
+    az = endAz;
+    el = endEl;
+    cam.zoom = targetZoom;
+    cam.updateProjectionMatrix();
+    tiles.children.forEach(t => { t.position.y = 0; t.scale.setScalar(1); });
+    pieces.children.forEach(p => { p.position.y = 0; p.scale.setScalar(0.95); });
+    sideGroup.scale.set(1, 1, 1);
+    
+    introActive = false; // NOW allow board dragging
+    draw();
+
+    setTimeout(() => scr.classList.remove('rune-drop', 'ui-in'), 1100);
+  });
+})();
+</script>
+</body>
+</html>
